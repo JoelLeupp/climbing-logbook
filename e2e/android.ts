@@ -1,5 +1,4 @@
 /** Installs the APK on a connected device or emulator and logs a climb in it. */
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { _android as android, expect } from '@playwright/test'
 
@@ -7,24 +6,24 @@ const pkg = 'io.github.joelleupp.climbinglogbook'
 const apk = process.argv[2]
 if (!apk) throw new Error('Usage: node e2e/android.ts <file.apk>')
 
-const adb = (...args: string[]) => execFileSync('adb', args, { encoding: 'utf8' })
 const out = 'test-results/android'
 mkdirSync(out, { recursive: true })
 
-const start = () => adb('shell', 'am', 'start', '-W', '-n', `${pkg}/.MainActivity`)
 
 const [device] = await android.devices()
 if (!device) throw new Error('No Android device connected')
 device.setDefaultTimeout(60_000)
+const shell = async (command: string) => (await device.shell(command)).toString()
+const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
 const shot = (name: string) => device.screenshot({ path: `${out}/${name}.png` })
 
 try {
   await device.installApk(readFileSync(apk))
   // A real position, so the GPS button can be tried.
-  adb('shell', 'pm', 'grant', pkg, 'android.permission.ACCESS_FINE_LOCATION')
-  adb('shell', 'pm', 'grant', pkg, 'android.permission.ACCESS_COARSE_LOCATION')
-  adb('shell', 'cmd', 'locale', 'set-app-locales', pkg, '--locales', 'en-GB')
-  start()
+  await shell(`pm grant ${pkg} android.permission.ACCESS_FINE_LOCATION`)
+  await shell(`pm grant ${pkg} android.permission.ACCESS_COARSE_LOCATION`)
+  await shell(`cmd locale set-app-locales ${pkg} --locales en-GB`)
+  await start()
 
   let page = await (await device.webView({ pkg })).page()
   page.setDefaultTimeout(30_000)
@@ -69,13 +68,13 @@ try {
   await expect(page.getByRole('heading', { name: 'Moss Roof' })).toBeVisible()
 
   // Back leaves the climb instead of closing the app.
-  adb('shell', 'input', 'keyevent', 'BACK')
+  await shell('input keyevent BACK')
   await expect(page.getByRole('heading', { name: 'Magic Wood' })).toBeVisible({ timeout: 30_000 })
 
   // Everything has to be there after the app was killed, without any connection.
-  adb('shell', 'am', 'force-stop', pkg)
-  adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
-  start()
+  await shell(`am force-stop ${pkg}`)
+  await shell('cmd connectivity airplane-mode enable')
+  await start()
   page = await (await device.webView({ pkg })).page()
   await page.getByRole('link', { name: 'Logbook' }).click()
   await expect(page.getByText('Hardest sends')).toBeVisible({ timeout: 30_000 })
@@ -84,7 +83,7 @@ try {
   console.log('The APK works.')
 } catch (error) {
   await shot('failure').catch(() => {})
-  console.log(adb('logcat', '-d', '-t', '300'))
+  console.log(await shell('logcat -d -t 300').catch(String))
   throw error
 } finally {
   await device.close()
