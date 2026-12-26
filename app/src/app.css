@@ -1,0 +1,296 @@
+:root {
+  /* Chalk, moss and clay: the colours of a guidebook. */
+  --bg: #f2f1ec;
+  --card: #ffffff;
+  --panel: #edeae2;
+  --ink: #2a2e2b;
+  --ink-soft: #5c5850;
+  --line: #b0a896;
+  --hairline: #d8d3c7;
+  --moss: #3e5c42;
+  --moss-dark: #30492f;
+  --moss-tint: #e3ebe3;
+  --clay: #a0522f;
+  --clay-tint: #f3e4dc;
+  --danger: #9b2c1f;
+
+  --tier-0: #7d786d;
+  --tier-1: #8fa671;
+  --tier-2: #3e5c42;
+  --tier-3: #c9a227;
+  --tier-4: #8a4326;
+  --tier-5: #3d6b8a;
+  --tier-6: #6b4c7a;
+  --tier-7: #1c1b19;
+
+  --sans: 'Spline Sans Variable', system-ui, sans-serif;
+  --mono: 'Spline Sans Mono Variable', ui-monospace, monospace;
+  --radius-s: 6px;
+  --radius: 10px;
+  --radius-l: 16px;
+  --gutter: 20px;
+
+  /* Capacitor sets the first pair on Android, browsers the second. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 1rem/1.5 var(--sans);
+  accent-color: var(--moss);
+  -webkit-tap-highlight-color: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: 1.65rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+a {
+  color: inherit;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2.5px solid var(--tier-5);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.soft {
+  color: var(--ink-soft);
+}
+.small {
+  font-size: 0.875rem;
+}
+.prose {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-width: 68ch;
+}
+.link {
+  color: var(--moss);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.button:hover {
+  background: var(--panel);
+}
+.button.primary {
+  background: var(--moss);
+  border-color: var(--moss);
+  color: var(--bg);
+}
+.button.primary:hover {
+  background: var(--moss-dark);
+}
+.button.clay {
+  border-color: var(--clay);
+  color: var(--clay);
+}
+.button.clay:hover {
+  background: var(--clay-tint);
+}
+.button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.button.danger.solid {
+  background: var(--danger);
+  color: #fff;
+}
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+}
+.button.quiet:hover {
+  background: var(--panel);
+}
+.button.icon {
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > span,
+.label {
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+textarea.input {
+  resize: vertical;
+  min-height: 84px;
+}
+.input::placeholder {
+  color: #77726a;
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.spread {
+  justify-content: space-between;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-l);
+  padding: 18px;
+}
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px var(--gutter) 40px;
+}
+.note {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--moss-tint);
+  font-size: 0.9375rem;
+}
+.note.bad {
+  background: var(--clay-tint);
+  color: #6b2d14;
+}
+
+.leaflet-container {
+  font: inherit;
+  background: var(--panel);
+}
+.leaflet-container a {
+  color: var(--moss);
+}
+.leaflet-control-attribution {
+  font-size: 0.6875rem;
+}
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a {
+  width: 42px;
+  height: 42px;
+  line-height: 42px;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

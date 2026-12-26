@@ -1,63 +1,72 @@
-# 🧗 Climbing Logbook
+# Climbing Logbook
 
-A self-hosted, open-source logbook for tracking your boulder and route sends on climbing trips —
-mark climbing areas and sectors on a map, log flashes, redpoints, projects, and routes you've
-spotted but haven't tried yet, and attach your own photos and videos along the way.
+A private logbook for you and your climbing friends. Mark areas and sectors on a map, add routes and
+boulders, log your flashes, redpoints and projects, and keep the photos with them.
 
-## Why
+It is not a public crag database and not a gym tick list. You run it yourself, and your group sees
+only its own logbook.
 
-Most climbing logging tools are either large crowd-sourced crag databases (thecrag, 27crags,
-Mountain Project) or gym-focused tick lists. This is a small, personal alternative: a place for
-you and your climbing partners to keep a private trip journal — organized the way an actual trip
-is organized (area → sector → route/boulder → ascent) — without handing your data to a platform
-or dealing with a community database you don't need.
+- **Works without signal.** Everything is stored on your device first and syncs when there is a
+  connection. Map tiles you have looked at stay available too.
+- **One app everywhere.** In the browser, installed on the desktop, or as an Android APK.
+- **Shared or alone.** Invite friends with a code, or use it on one device without any account.
+- **German, English and French.**
 
-## Features
+## Try it
 
-- 🗺️ Mark climbing areas and sectors on a map (OpenStreetMap/Leaflet), with directions, notes,
-  and personal ratings for each
-- 🧗 Log routes and boulders per sector, with difficulty, tags (crimpy, slab, powerful, sketchy,
-  endurance, ...), and your own rating
-- ✅ Track sends by type — flash, redpoint, project, or "spotted but not tried" — with attempt
-  counts and notes
-- 📸 Attach photos and videos to areas, sectors, climbs, or individual log entries
-- 👥 Built for a small group of friends, not a public community — self-host it and invite who you want
-- 🔓 Fully open source, built entirely on free and open-source tools
-
-## Tech stack
-
-- **Frontend:** [Angular 22](https://angular.dev/) (standalone components, Signal Forms) +
-  [spartan/ui](https://www.spartan.ng/) + [Tailwind CSS v4](https://tailwindcss.com/) + [Leaflet](https://leafletjs.com/)
-- **Backend:** [Hono](https://hono.dev/) on Node.js (`@hono/node-server`)
-- **Database:** PostgreSQL, via [Drizzle ORM](https://orm.drizzle.team/) (area/sector locations are
-  plain lat/lng columns for now — see `packages/db/src/schema.ts`; the Postgres image ships with
-  PostGIS so geometry columns can be added later without a new container)
-- **Media storage:** local disk for now; MinIO (S3-compatible) runs in Docker Compose for when the
-  storage layer grows into it
-- **Auth:** hand-rolled email/password + session cookie, hashed with Node's built-in `crypto.scrypt`
-  — no auth library needed for a handful of users
-- **Package manager:** npm workspaces (monorepo)
-- **Infra:** Docker Compose for local development
-
-## Status
-
-🚧 Early development — first working draft of the full stack (schema, API, frontend shell) is in
-place. Not yet ready for general use.
-
-## Getting started
+You need [Node.js 24](https://nodejs.org) or newer.
 
 ```bash
-git clone https://github.com/<your-username>/climbing-logbook.git
+git clone https://github.com/JoelLeupp/climbing-logbook.git
 cd climbing-logbook
 npm install
-docker compose up -d       # starts Postgres and MinIO
-cp env.example .env
-npm run db:migrate
-npm run db:seed             # optional demo data
-npm run dev:api             # terminal 1
-npm run dev:web             # terminal 2
+npm run build
+npm run demo
 ```
+
+Open http://localhost:8787 and log in as `demo@example.com` with the password `climbing`. The demo
+starts fresh every time.
+
+## Use it on your computer
+
+```bash
+npm start
+```
+
+This opens your own, empty logbook at http://localhost:8787. In Chrome or Edge, choose **Install** in
+the address bar to get it as a desktop app with its own window. Your data is in the `data` folder.
+
+## Run it for your group
+
+```bash
+docker compose up -d --build
+```
+
+One container, one volume, no separate database. Read [docs/hosting.md](docs/hosting.md) before you
+share it: phones need https for GPS and offline use in the browser.
+
+## Android
+
+Every change is built into an APK by GitHub Actions. [docs/android.md](docs/android.md) explains where
+to get it, how to sign your own, and how to connect it to your server.
+
+## Develop
+
+```bash
+npm run dev      # server on 8787, app with live reload on 5173
+npm run check    # types
+npm test         # unit and server tests
+npm run build && npm run e2e   # the real app in a browser, desktop and phone size
+```
+
+| Folder   | What is in it                                              |
+| -------- | ---------------------------------------------------------- |
+| `app`    | The app: Svelte 5, Vite, Leaflet, and the Android project  |
+| `server` | Accounts, sync and photo storage: Hono and SQLite          |
+| `shared` | Data model, grades and sync protocol, used by both         |
+| `e2e`    | Browser and Android tests                                  |
+| `docs`   | [Product](docs/product.md), [design](docs/design.md), [architecture](docs/architecture.md), [hosting](docs/hosting.md), [Android](docs/android.md) |
 
 ## License
 
-[MIT](LICENSE) — use it, fork it, self-host it.
+[MIT](LICENSE)

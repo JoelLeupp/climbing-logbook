@@ -1,0 +1,14 @@
+services:
+  logbook:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '8787:8787'
+    volumes:
+      - logbook:/data
+    environment:
+      # "open" lets anyone who reaches the server start a group, "invite" only people with a code.
+      REGISTRATION: ${REGISTRATION:-open}
+
+volumes:
+  logbook:

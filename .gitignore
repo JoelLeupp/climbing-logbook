@@ -1,15 +1,12 @@
 node_modules/
 dist/
-build/
-.svelte-kit/
+data/
 .env
-*.local
-
-apps/api/uploads/
-!apps/api/uploads/.gitkeep
-
 *.log
+*.local
 .DS_Store
 .idea/
-# Playwright CLI output (may contain credentials)
-.playwright-cli/
+.vscode/
+test-results/
+playwright-report/
+*.tsbuildinfo

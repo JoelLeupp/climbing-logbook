@@ -1,0 +1,133 @@
+import { z } from 'zod'
+import { GRADES } from './grades.ts'
+
+// Zod probes for eval otherwise, which our Content-Security-Policy blocks and logs.
+z.config({ jitless: true })
+
+const name = z.string().trim().min(1).max(120)
+const text = z.string().max(10_000)
+const ref = z.uuid()
+const rating = z.number().int().min(1).max(5).nullable()
+const latitude = z.number().min(-90).max(90)
+const longitude = z.number().min(-180).max(180)
+const day = z.iso.date()
+
+const bothOrNeither = (value: { lat: number | null; lng: number | null }) =>
+  (value.lat === null) === (value.lng === null)
+
+export const areaSchema = z.strictObject({
+  name,
+  description: text,
+  approach: text,
+  notes: text,
+  rating,
+  lat: latitude,
+  lng: longitude,
+})
+
+export const sectorSchema = z
+  .strictObject({
+    areaId: ref,
+    name,
+    description: text,
+    notes: text,
+    rating,
+    lat: latitude.nullable(),
+    lng: longitude.nullable(),
+  })
+  .refine(bothOrNeither, 'lat and lng belong together')
+
+export const climbSchema = z
+  .strictObject({
+    sectorId: ref,
+    kind: z.enum(['route', 'boulder']),
+    name,
+    grade: z.enum(GRADES as [string, ...string[]]).nullable(),
+    rating,
+    description: text,
+    tags: z.array(z.string().trim().min(1).max(40)).max(20),
+    length: z.number().int().min(1).max(5000).nullable(),
+    bolts: z.number().int().min(0).max(500).nullable(),
+    lat: latitude.nullable(),
+    lng: longitude.nullable(),
+  })
+  .refine(bothOrNeither, 'lat and lng belong together')
+  .refine(
+    (climb) => climb.kind === 'route' || (climb.length === null && climb.bolts === null),
+    'only routes have a length and bolts',
+  )
+
+export const LOG_STATUSES = ['flash', 'redpoint', 'project', 'todo'] as const
+
+export const logSchema = z.strictObject({
+  climbId: ref,
+  status: z.enum(LOG_STATUSES),
+  attempts: z.number().int().min(1).max(9999).nullable(),
+  date: day,
+  notes: text,
+})
+
+export const commentSchema = z.strictObject({
+  climbId: ref,
+  text: text.trim().min(1),
+})
+
+export const MEDIA_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+] as const
+
+export const photoSchema = z.strictObject({
+  parentType: z.enum(['area', 'sector', 'climb', 'log']),
+  parentId: ref,
+  mime: z.enum(MEDIA_TYPES),
+  caption: z.string().max(200),
+})
+
+export const schemas = {
+  area: areaSchema,
+  sector: sectorSchema,
+  climb: climbSchema,
+  log: logSchema,
+  comment: commentSchema,
+  photo: photoSchema,
+}
+
+export type Area = z.infer<typeof areaSchema>
+export type Sector = z.infer<typeof sectorSchema>
+export type Climb = z.infer<typeof climbSchema>
+export type Log = z.infer<typeof logSchema>
+export type Comment = z.infer<typeof commentSchema>
+export type Photo = z.infer<typeof photoSchema>
+export type LogStatus = Log['status']
+
+export interface DataByType {
+  area: Area
+  sector: Sector
+  climb: Climb
+  log: Log
+  comment: Comment
+  photo: Photo
+}
+export type EntityType = keyof DataByType
+export const ENTITY_TYPES = Object.keys(schemas) as EntityType[]
+
+/** Everything the app stores is one of these, on the device and on the server. */
+export interface Entity<T extends EntityType = EntityType> {
+  id: string
+  type: T
+  data: DataByType[T]
+  /** Who created it. Logs and comments can only be changed by this person. */
+  createdBy: string
+  updatedBy: string
+  createdAt: number
+  updatedAt: number
+  deleted: boolean
+}
+
+export const isSend = (status: LogStatus) => status === 'flash' || status === 'redpoint'

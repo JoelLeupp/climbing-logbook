@@ -1,17 +1,33 @@
 {
   "name": "climbing-logbook",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "workspaces": [
-    "apps/*",
-    "packages/*"
+    "app",
+    "server",
+    "shared"
   ],
   "scripts": {
-    "dev:api": "npm run dev --workspace=apps/api",
-    "dev:web": "npm run start --workspace=apps/web",
-    "db:generate": "npm run db:generate --workspace=packages/db",
-    "db:migrate": "npm run db:migrate --workspace=packages/db",
-    "db:studio": "npm run db:studio --workspace=packages/db",
-    "db:seed": "npm run seed --workspace=packages/db"
+    "dev": "concurrently -k -n server,app \"npm run dev -w server\" \"npm run dev -w app\"",
+    "build": "npm run build -w app",
+    "start": "node server/src/main.ts",
+    "demo": "node server/src/demo.ts",
+    "reset-password": "node server/src/reset-password.ts",
+    "check": "tsc --noEmit -p server && npm run check -w app",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
