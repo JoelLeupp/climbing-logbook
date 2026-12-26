@@ -136,6 +136,18 @@ describe('sync', () => {
     expect((await sync(marie)).entities).toMatchObject([{ data: { name: 'Magic Wood' } }])
   })
 
+  it('lets only the giver take back a fist bump', async () => {
+    const joel = await register('joel')
+    const marie = await register('marie', joel.group.inviteCode)
+    const log = change('log', flash())
+    await sync(joel, [log])
+    const cheer = change('cheer', { logId: log.id })
+    expect((await sync(marie, [cheer])).rejected).toEqual([])
+    const taken = { ...cheer, deleted: true, updatedAt: 2000 }
+    expect((await sync(joel, [taken])).rejected).toEqual([{ id: cheer.id, reason: 'forbidden' }])
+    expect((await sync(marie, [taken])).rejected).toEqual([])
+  })
+
   it('only returns what is new since the cursor', async () => {
     const joel = await register('joel')
     const first = await sync(joel, [change('area', area('One'))])

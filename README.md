@@ -10,6 +10,7 @@ only its own logbook.
   connection. Map tiles you have looked at stay available too.
 - **One app everywhere.** In the browser, installed on the desktop, or as an Android APK.
 - **Shared or alone.** Invite friends with a code, or use it on one device without any account.
+- **Something to look forward to.** Achievements, a feed with fist bumps, and your year as a picture.
 - **German, English and French.**
 
 ## Try it

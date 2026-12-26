@@ -24,6 +24,9 @@ The same words are used in the app, the code and the docs.
 | Redpoint    | Climbed after earlier attempts.                                                  |
 | Project     | Attempts without success so far.                                                 |
 | Todo        | Seen, wanted, not tried.                                                         |
+| Achievement | Something a person has reached, such as a first 7a. Worked out from their log.    |
+| Outing      | What one person did in one area on one day. One card in the feed.                |
+| Fist bump   | Applause for somebody else's log entry. `cheer` in the code.                     |
 | Group       | The people who share a logbook. Everyone belongs to exactly one.                 |
 | Invite code | Lets a new person join a group. Any member can renew it, which ends the old one. |
 
@@ -39,6 +42,13 @@ The same words are used in the app, the code and the docs.
 - **Comments** on climbs.
 - **Search** by name or grade across the whole logbook, ignoring accents.
 - **Logbook page.** Sends by grade, hardest flash and redpoint, open projects, todo list, diary.
+- **Achievements.** Grades climbed, flashed and solid (5 different climbs), separately for routes and
+  boulders, and special ones such as a project sent after 10 attempts. Old entries count. Reaching a grade
+  includes all easier ones. There are no streaks and no ranking by grade: they would punish rest days and
+  reward only the strongest.
+- **Feed.** What everyone in the group climbed, by day and area, with photos, achievements and fist bumps.
+  Only shown with an account.
+- **Year in review.** Numbers, hardest sends, favourite area and up to three photos as a picture to share.
 - **Nearby area.** If GPS was allowed before, the start page points to an area within 2 km.
 - **Groups** with invite codes. Several groups can share a server without seeing each other.
 - **Backup** to a zip file with all entries and photos, and back.
@@ -46,7 +56,7 @@ The same words are used in the app, the code and the docs.
 ## Who may change what
 
 Areas, sectors, climbs and their photos belong to the group: every member may edit and delete them. Log
-entries, their photos and comments belong to the person who wrote them. The server keeps every version of
+entries, their photos, comments and fist bumps belong to the person who wrote them. The server keeps every version of
 every record, so an unwanted change can be traced.
 
 ## What it does not do

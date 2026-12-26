@@ -55,12 +55,12 @@ export async function importBackup(file: Blob): Promise<number> {
   for (const entity of manifest.entities) {
     if (!ENTITY_TYPES.includes(entity.type)) continue
     const own = entity.createdBy === manifest.userId
-    // Logs and comments of people who are not in this group would have no owner here.
-    if ((entity.type === 'log' || entity.type === 'comment') && !own) {
+    // Logs, comments and cheers of people who are not in this group would have no owner here.
+    if (['log', 'comment', 'cheer'].includes(entity.type) && !own) {
       if (!sameOwner || !members.has(entity.createdBy)) continue
     }
     const data: Record<string, unknown> = { ...entity.data }
-    for (const key of ['areaId', 'sectorId', 'climbId', 'parentId']) {
+    for (const key of ['areaId', 'sectorId', 'climbId', 'logId', 'parentId']) {
       if (typeof data[key] === 'string') data[key] = newId(data[key])
     }
     const parsed = schemas[entity.type].safeParse(data)

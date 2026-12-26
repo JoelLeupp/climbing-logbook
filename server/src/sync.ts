@@ -56,12 +56,12 @@ export function createSync(db: Db, onPhotoDeleted: (id: string) => void) {
   const find = (id: string) => findById.get(id) as unknown as Row | undefined
 
   /**
-   * Areas, sectors and climbs belong to the whole group. Logs and comments belong to their
+   * Areas, sectors and climbs belong to the whole group. Logs, comments and cheers belong to their
    * author. A photo follows whatever it is attached to.
    */
   function mayWrite(user: User, type: Entity['type'], data: Entity['data'], existing: Row | undefined): boolean {
     if (existing && existing.group_id !== user.groupId) return false
-    if (type === 'log' || type === 'comment') return !existing || existing.created_by === user.id
+    if (type === 'log' || type === 'comment' || type === 'cheer') return !existing || existing.created_by === user.id
     if (type === 'photo') {
       const parents = [data as Photo, ...(existing ? [JSON.parse(existing.data) as Photo] : [])]
       return parents.every(({ parentType, parentId }) => {

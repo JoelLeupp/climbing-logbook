@@ -57,6 +57,19 @@ export async function saveFile(name: string, blob: Blob) {
   await Share.share({ title: name, files: [uri] })
 }
 
+/** Whether a picture can go straight to another app. Always true on Android. */
+export const canShareImages = () =>
+  isNative || !!navigator.canShare?.({ files: [new File([], 'x.png', { type: 'image/png' })] })
+
+/** Share sheet where there is one, otherwise a download. */
+export async function shareImage(name: string, blob: Blob) {
+  if (isNative || !canShareImages()) return saveFile(name, blob)
+  await navigator.share({ files: [new File([blob], name, { type: blob.type })] }).catch((error: unknown) => {
+    // Closing the share sheet is not a failure.
+    if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+  })
+}
+
 async function toBase64(blob: Blob): Promise<string> {
   const reader = new FileReader()
   const done = new Promise((resolve, reject) => {

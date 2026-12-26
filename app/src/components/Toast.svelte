@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Trophy from '@lucide/svelte/icons/trophy'
   import { toasts } from '../lib/ui.svelte.ts'
 </script>
 
@@ -6,7 +7,11 @@
   {#if toasts.current}
     {#key toasts.current.id}
       <div class={['toast', { error: toasts.current.error }]}>
-        <span class={['grow', { mono: toasts.current.mono }]}>{toasts.current.text}</span>
+        <span class={['grow', { mono: toasts.current.mono }]}>{toasts.current.text}
+          {#if toasts.current.detail}
+            <span class="detail"><Trophy size={16} />{toasts.current.detail}</span>
+          {/if}
+        </span>
         {#each toasts.current.actions ?? [] as action (action.label)}
           <button
             type="button"
@@ -41,6 +46,14 @@
     color: var(--bg);
     box-shadow: 0 8px 28px rgb(28 27 25 / 0.35);
     animation: up 0.22s ease-out;
+  }
+  .detail {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #f0d27a;
+    font-family: var(--sans);
+    font-size: 0.9375rem;
   }
   .toast.error {
     background: var(--danger);
