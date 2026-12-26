@@ -19,7 +19,8 @@ const GAP = 8
 
 const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-export async function drawYear(canvas: HTMLCanvasElement, picture: YearPicture): Promise<void> {
+/** The picture as a JPEG. */
+export async function drawYear(picture: YearPicture): Promise<Blob> {
   const sans = '"Spline Sans Variable", sans-serif'
   const mono = '"Spline Sans Mono Variable", monospace'
   const [images] = await Promise.all([
@@ -27,6 +28,7 @@ export async function drawYear(canvas: HTMLCanvasElement, picture: YearPicture):
     document.fonts.load(`650 40px ${sans}`),
     document.fonts.load(`650 40px ${mono}`),
   ])
+  const canvas = document.createElement('canvas')
   canvas.width = PICTURE.width
   canvas.height = PICTURE.height
   const c = canvas.getContext('2d')!
@@ -100,7 +102,10 @@ export async function drawYear(canvas: HTMLCanvasElement, picture: YearPicture):
 
   c.textAlign = 'right'
   write('Climbing Logbook', PICTURE.width - MARGIN, PICTURE.height - 44, `550 26px ${sans}`, colour('--ink-soft'))
-  c.textAlign = 'left'
+
+  // Not toBlob: Chromium only runs it when the page is idle, which can take several seconds.
+  const [, base64 = ''] = canvas.toDataURL('image/jpeg', 0.92).split(',')
+  return new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], { type: 'image/jpeg' })
 }
 
 function drawPhotos(c: CanvasRenderingContext2D, images: ImageBitmap[]) {

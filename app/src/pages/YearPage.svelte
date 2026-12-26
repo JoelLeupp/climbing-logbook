@@ -89,10 +89,8 @@
     void (async () => {
       // A photo that is not on this device yet cannot be loaded without signal.
       const loaded = await Promise.all(ids.map((id) => loadFile(id).catch(() => null)))
-      const canvas = document.createElement('canvas')
-      await drawYear(canvas, { ...data, photos: loaded.filter((blob) => blob !== null) })
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
-      if (outdated || !blob) return
+      const blob = await drawYear({ ...data, photos: loaded.filter((photo) => photo !== null) })
+      if (outdated) return
       if (url) URL.revokeObjectURL(url)
       url = URL.createObjectURL(blob)
       file = blob
