@@ -49,9 +49,28 @@ try {
   await expect(page.getByRole('status')).toContainText('Flash 7a')
   await shot('2-flash')
 
+  // Real map servers. Reported but not required, so their outages do not fail our build.
+  await page.goto('http://localhost/#/')
+  await page.getByRole('button', { name: 'Map', exact: true }).click()
+  for (const layer of ['OpenTopoMap', 'swisstopo', 'OpenStreetMap']) {
+    await page.getByRole('button', { name: 'Map style' }).click()
+    await page.getByRole('button', { name: layer }).click()
+    await page.waitForTimeout(6000)
+    await shot(`map-${layer}`)
+  }
+  const kept = await page.evaluate(async () => {
+    const hosts = (await (await caches.open('map-tiles')).keys()).map((key) => new URL(key.url).host)
+    return Object.fromEntries([...new Set(hosts)].map((host) => [host, hosts.filter((other) => other === host).length]))
+  })
+  console.log('Map tiles kept for offline use:', kept)
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+  await page.getByRole('link', { name: /Magic Wood/ }).click()
+  await page.getByRole('link', { name: /Moss Roof/ }).click()
+  await expect(page.getByRole('heading', { name: 'Moss Roof' })).toBeVisible()
+
   // Back leaves the climb instead of closing the app.
   adb('shell', 'input', 'keyevent', 'BACK')
-  await expect(page.getByRole('heading', { name: 'Bridge' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Magic Wood' })).toBeVisible({ timeout: 30_000 })
 
   // Everything has to be there after the app was killed, without any connection.
   adb('shell', 'am', 'force-stop', pkg)

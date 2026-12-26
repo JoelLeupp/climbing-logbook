@@ -28,7 +28,7 @@
   }
   button {
     flex: 1 1 auto;
-    min-height: 38px;
+    min-height: 40px;
     padding: 0 14px;
     border: 0;
     border-radius: 8px;
