@@ -41,6 +41,14 @@ export function tn(key: PluralKey, n: number): string {
   return t(`${key}_${form}` as Key, { n })
 }
 
+/** "3 routes, 2 boulders", leaving out a kind that is not there. */
+export function countClimbs(climbs: { kind: 'route' | 'boulder' }[]): string {
+  const boulders = climbs.filter((climb) => climb.kind === 'boulder').length
+  const routes = climbs.length - boulders
+  const parts = [...(routes || !boulders ? [tn('routeCount', routes)] : []), ...(boulders ? [tn('boulderCount', boulders)] : [])]
+  return parts.join(', ')
+}
+
 /** 2026-08-01 as 1. Aug. 2026 */
 export function formatDay(day: string): string {
   const options = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const

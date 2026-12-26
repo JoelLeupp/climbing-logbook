@@ -44,4 +44,5 @@ There is one breakpoint, 860 px.
 - A control a person may not use is not shown, instead of being greyed out.
 - Every map function has a way without the map: list, place search, coordinates.
 - Error messages say what happened and what to do.
-- Texts are in [`app/src/lib/messages`](../app/src/lib/messages). German uses "ss" instead of "ß".
+- Texts are in [`app/src/lib/messages`](../app/src/lib/messages). German uses "ss" instead of "ß",
+  "Route" and never "Tour", "Ascent" and never "Begehung", and "Kletterstatistik" for the statistics page.

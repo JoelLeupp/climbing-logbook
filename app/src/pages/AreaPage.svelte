@@ -11,7 +11,7 @@
   import Rating from '../components/Rating.svelte'
   import SectorForm from '../components/SectorForm.svelte'
   import Segmented from '../components/Segmented.svelte'
-  import { t, tn } from '../lib/i18n.svelte.ts'
+  import { countClimbs, t, tn } from '../lib/i18n.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
@@ -64,7 +64,7 @@
     <div>
       <h1>{item.name}</h1>
       <div class="row wrap soft small">
-        <span>{sector ? '' : `${tn('sectors', area.sectors.length)}, `}{tn('climbs', item.climbs.length)}</span>
+        <span>{sector ? '' : `${tn('sectors', area.sectors.length)}, `}{countClimbs(item.climbs)}</span>
         <Rating value={item.rating} />
       </div>
     </div>

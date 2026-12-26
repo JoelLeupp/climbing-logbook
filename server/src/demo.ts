@@ -56,9 +56,8 @@ const climb = (
   grade: string,
   tags: string[],
   length: number | null = null,
-  bolts: number | null = null,
   description = '',
-) => add(demo, 'climb', { sectorId, kind, name, grade, tags, length, bolts, description, rating: null, lat: null, lng: null })
+) => add(demo, 'climb', { sectorId, kind, name, grade, tags, length, description, rating: null, lat: null, lng: null })
 const log = (who: Session, climbId: string, status: LogStatus, days: number, attempts: number | null = 1, notes = '') =>
   add(who, 'log', { climbId, status, attempts, date: daysAgo(days), notes })
 
@@ -74,11 +73,11 @@ const door = await climb(bridge, 'boulder', 'Hintertür', '6b+', ['technisch'])
 const morning = await climb(bridge, 'boulder', 'Morgenkante', '5c', ['Platte'])
 const flood = await climb(river, 'boulder', 'Hochwasser', '7b+', ['kräftig', 'Sloper'])
 const otter = await climb(river, 'boulder', 'Otter', '6a+', ['Sloper'])
-const fissure = await climb(berger, 'route', 'Fissure du Matin', '6a+', ['Überhang', 'Leisten'], 22, 9, 'Ausdauernd an Löchern, dann ein guter Rastpunkt vor der Leistenreihe. Am Nachmittag im Schatten.')
-const pilier = await climb(berger, 'route', 'Le Pilier des Débutants', '4c', ['Platte'], 18, 7)
-const ligne = await climb(berger, 'route', 'La Ligne Blanche', '7c', ['Ausdauer', 'Löcher'], 30, 12)
-const toit = await climb(north, 'route', 'Le Toit du Monde', '7a+', ['Überhang', 'kräftig'], 25, 11)
-const poussiere = await climb(north, 'route', 'Demande à la Poussière', '6c', ['technisch'], 28, 10)
+const fissure = await climb(berger, 'route', 'Fissure du Matin', '6a+', ['Überhang', 'Leisten'], 22, 'Ausdauernd an Löchern, dann ein guter Rastpunkt vor der Leistenreihe. Am Nachmittag im Schatten.')
+const pilier = await climb(berger, 'route', 'Le Pilier des Débutants', '4c', ['Platte'], 18)
+const ligne = await climb(berger, 'route', 'La Ligne Blanche', '7c', ['Ausdauer', 'Löcher'], 30)
+const toit = await climb(north, 'route', 'Le Toit du Monde', '7a+', ['Überhang', 'kräftig'], 25)
+const poussiere = await climb(north, 'route', 'Demande à la Poussière', '6c', ['technisch'], 28)
 
 await log(demo, morning, 'flash', 120)
 await log(demo, otter, 'flash', 120)

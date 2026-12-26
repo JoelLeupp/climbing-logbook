@@ -37,8 +37,9 @@ export const sectorSchema = z
   })
   .refine(bothOrNeither, 'lat and lng belong together')
 
+/** Not strict: climbs saved by early versions still carry a number of bolts, which is dropped here. */
 export const climbSchema = z
-  .strictObject({
+  .object({
     sectorId: ref,
     kind: z.enum(['route', 'boulder']),
     name,
@@ -47,15 +48,11 @@ export const climbSchema = z
     description: text,
     tags: z.array(z.string().trim().min(1).max(40)).max(20),
     length: z.number().int().min(1).max(5000).nullable(),
-    bolts: z.number().int().min(0).max(500).nullable(),
     lat: latitude.nullable(),
     lng: longitude.nullable(),
   })
   .refine(bothOrNeither, 'lat and lng belong together')
-  .refine(
-    (climb) => climb.kind === 'route' || (climb.length === null && climb.bolts === null),
-    'only routes have a length and bolts',
-  )
+  .refine((climb) => climb.kind === 'route' || climb.length === null, 'only routes have a length')
 
 export const LOG_STATUSES = ['flash', 'redpoint', 'project', 'todo'] as const
 

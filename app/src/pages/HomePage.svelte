@@ -7,7 +7,7 @@
   import SearchBox from '../components/SearchBox.svelte'
   import Segmented from '../components/Segmented.svelte'
   import SyncBadge from '../components/SyncBadge.svelte'
-  import { formatDistance, t, tn } from '../lib/i18n.svelte.ts'
+  import { countClimbs, formatDistance, t, tn } from '../lib/i18n.svelte.ts'
   import { knownPosition } from '../lib/platform.ts'
   import { store } from '../lib/store.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
@@ -60,7 +60,7 @@
           <li>
             <a href="#/sector/{sector.id}">
               <span class="name">{sector.name}</span>
-              <span class="soft small">{sector.area.name}, {tn('climbs', sector.climbs.length)}</span>
+              <span class="soft small">{sector.area.name}, {countClimbs(sector.climbs)}</span>
             </a>
           </li>
         {/each}
@@ -84,7 +84,7 @@
   <li>
     <a href="#/area/{area.id}">
       <span class="name">{area.name}</span>
-      <span class="soft small">{tn('sectors', area.sectors.length)}, {tn('climbs', area.climbs.length)}</span>
+      <span class="soft small">{tn('sectors', area.sectors.length)}, {countClimbs(area.climbs)}</span>
     </a>
   </li>
 {/snippet}

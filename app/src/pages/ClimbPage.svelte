@@ -50,7 +50,6 @@
   const facts = $derived(
     [
       climb.length !== null && { value: `${climb.length} m`, label: t('length') },
-      climb.bolts !== null && { value: String(climb.bolts), label: t('bolts') },
       attempts > 0 && { value: String(attempts), label: t('myAttempts') },
     ].filter((fact) => fact !== false),
   )

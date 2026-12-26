@@ -218,7 +218,7 @@ test('deleting an area can be undone', async ({ page }) => {
   await showList(page)
   await page.getByRole('link', { name: /Magic Wood/ }).click()
   await page.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByRole('dialog')).toContainText('1 climb')
+  await expect(page.getByRole('dialog')).toContainText('1 route')
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('link', { name: /Magic Wood/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()

@@ -24,7 +24,6 @@
     description: start?.description ?? '',
     tags: [...(start?.tags ?? [])],
     length: start?.length ?? null,
-    bolts: start?.bolts ?? null,
   })
   let position = $state<Place | null>(
     start && start.lat !== null && start.lng !== null ? { lat: start.lat, lng: start.lng } : null,
@@ -51,7 +50,6 @@
       sectorId: sector.id,
       grade: form.grade || null,
       length: route ? form.length : null,
-      bolts: route ? form.bolts : null,
       lat: position?.lat ?? null,
       lng: position?.lng ?? null,
     }
@@ -86,16 +84,10 @@
       </label>
     </div>
     {#if form.kind === 'route'}
-      <div class="pair">
-        <label class="field">
-          <span>{t('lengthInMetres')}</span>
-          <input class="input mono" type="number" inputmode="numeric" min="1" max="5000" bind:value={form.length} />
-        </label>
-        <label class="field">
-          <span>{t('bolts')}</span>
-          <input class="input mono" type="number" inputmode="numeric" min="0" max="500" bind:value={form.bolts} />
-        </label>
-      </div>
+      <label class="field">
+        <span>{t('lengthInMetres')}</span>
+        <input class="input mono" type="number" inputmode="numeric" min="1" max="5000" bind:value={form.length} />
+      </label>
     {/if}
     <div class="field">
       <label class="label" for="tag">{t('style')}</label>

@@ -193,7 +193,7 @@ describe('sync', () => {
   it('rejects one bad record without blocking the others', async () => {
     const joel = await register('joel')
     const bad = change('area', { ...area(), lat: 200 })
-    const boulderWithBolts = change('climb', {
+    const boulderWithLength = change('climb', {
       sectorId: randomUUID(),
       kind: 'boulder',
       name: 'x',
@@ -201,15 +201,33 @@ describe('sync', () => {
       rating: null,
       description: '',
       tags: [],
-      length: null,
-      bolts: 4,
+      length: 4,
       lat: null,
       lng: null,
     })
     const good = change('area', area())
-    const result = await sync(joel, [bad, boulderWithBolts, good])
-    expect(result.rejected.map((entry) => entry.id)).toEqual([bad.id, boulderWithBolts.id])
+    const result = await sync(joel, [bad, boulderWithLength, good])
+    expect(result.rejected.map((entry) => entry.id)).toEqual([bad.id, boulderWithLength.id])
     expect(result.entities.map((entity) => entity.id)).toEqual([good.id])
+  })
+
+  it('accepts climbs from early versions and drops their number of bolts', async () => {
+    const joel = await register('joel')
+    const climb = {
+      sectorId: randomUUID(),
+      kind: 'route',
+      name: 'x',
+      grade: '7a',
+      rating: null,
+      description: '',
+      tags: [],
+      length: 20,
+      lat: null,
+      lng: null,
+    }
+    const result = await sync(joel, [change('climb', { ...climb, bolts: 9 })])
+    expect(result.rejected).toEqual([])
+    expect(result.entities[0]?.data).toEqual(climb)
   })
 
   it('pages through large logbooks', async () => {

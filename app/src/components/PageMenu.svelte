@@ -2,7 +2,7 @@
   import Navigation from '@lucide/svelte/icons/navigation'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash2 from '@lucide/svelte/icons/trash-2'
-  import { t, tn } from '../lib/i18n.svelte.ts'
+  import { countClimbs, t, tn } from '../lib/i18n.svelte.ts'
   import { directionsUrl } from '../lib/platform.ts'
   import { go } from '../lib/router.svelte.ts'
   import { remove, undelete } from '../lib/store.svelte.ts'
@@ -53,7 +53,7 @@
   <Confirm
     title={t('deleteNamed', { name: item.name })}
     text={'climbs' in item
-      ? t('deleteTreeText', { climbs: tn('climbs', climbs.length), logs: tn('entries', logs) })
+      ? t('deleteTreeText', { climbs: countClimbs(climbs), logs: tn('entries', logs) })
       : t('deleteClimbText', { logs: tn('entries', logs) })}
     action={t('delete')}
     onclose={() => (deleting = false)}
