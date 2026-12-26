@@ -1,0 +1,241 @@
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+
+const pixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+/** No test depends on other people's servers. */
+async function mockMaps(context: BrowserContext) {
+  await context.route(/opentopomap|openstreetmap\.org\/\d|geo\.admin/, (route) =>
+    route.fulfill({ contentType: 'image/png', body: pixel, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
+  await context.route(/nominatim/, (route) =>
+    route.fulfill({
+      json: [
+        { display_name: 'Ausserferrera, Schweiz', lat: '46.55', lon: '9.43', boundingbox: ['46.5', '46.6', '9.4', '9.5'] },
+      ],
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }),
+  )
+}
+
+const test = base.extend<{ friend: Page }>({
+  context: async ({ context }, use) => {
+    await mockMaps(context)
+    await use(context)
+  },
+  friend: async ({ browser, contextOptions }, use) => {
+    const context = await browser.newContext(contextOptions)
+    await mockMaps(context)
+    await use(await context.newPage())
+    await context.close()
+  },
+})
+
+let accounts = 0
+async function register(page: Page, name: string, link = '/#/register') {
+  await page.goto(link)
+  await page.getByLabel('Your name').fill(name)
+  await page.getByLabel('Email').fill(`${name}-${Date.now()}-${accounts++}-${Math.random()}@example.com`.toLowerCase())
+  await page.getByLabel(/Password/).fill('long enough')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText('Synced')).toBeVisible()
+}
+
+async function startAlone(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start without an account' }).click()
+}
+
+const showList = async (page: Page) => {
+  const list = page.getByRole('button', { name: 'List', exact: true })
+  await expect(page.getByLabel('Search a name or grade')).toBeVisible()
+  if (await list.isVisible()) await list.click()
+}
+
+async function addArea(page: Page, name: string) {
+  await page.goto('/#/')
+  await showList(page)
+  await page.getByRole('button', { name: 'New area' }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Find a place').fill('Ausserferrera')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: 'Ausserferrera, Schweiz' }).click()
+  await expect(page.getByLabel('Coordinates')).toHaveValue('46.55000, 9.43000')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+}
+
+async function addClimb(page: Page, sector: string, name: string, grade: string) {
+  await page.getByRole('button', { name: 'New sector' }).click()
+  await page.getByLabel('Name', { exact: true }).fill(sector)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'New climb' }).click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Grade').selectOption(grade)
+  await page.getByRole('button', { name: 'crimpy' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+}
+
+async function inviteLink(page: Page): Promise<string> {
+  await page.goto('/#/settings')
+  return `/#/join/${await page.locator('.code').innerText()}`
+}
+
+test('works without an account and survives a restart', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+
+  await page.getByRole('button', { name: 'Todo' }).click()
+  await expect(page.getByRole('button', { name: 'On your list' })).toBeVisible()
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Flash 7a ×1')
+  await expect(page.getByRole('button', { name: 'Flash', exact: true })).toHaveCount(0)
+
+  await page.reload()
+  await page.goto('/#/logbook')
+  await expect(page.getByText('Hardest sends')).toBeVisible()
+  await expect(page.getByRole('listitem', { name: /7a–7b: 1 climbed, 1 flashed/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Todo list' })).toHaveCount(0)
+})
+
+test('undo takes back a flash and restores the todo', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.getByRole('button', { name: 'Todo' }).click()
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'On your list' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Flash', exact: true })).toBeVisible()
+})
+
+test('creates an area by tapping the map', async ({ page }) => {
+  await startAlone(page)
+  await page.getByRole('application', { name: 'Map' }).click({ position: { x: 120, y: 200 } })
+  await page.getByRole('button', { name: 'Create area here' }).click()
+  await expect(page.getByLabel('Coordinates')).not.toHaveValue('')
+  await page.getByLabel('Name', { exact: true }).fill('Tapped')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Tapped' })).toBeVisible()
+})
+
+test('logs offline, then shares with a friend', async ({ page, friend, context }) => {
+  await register(page, 'Joel')
+  await addArea(page, 'Céüse')
+  await addClimb(page, 'Berger', 'Fissure', '6a+')
+  await register(friend, 'Marie', await inviteLink(page))
+  await showList(friend)
+  await expect(friend.getByRole('link', { name: /Céüse/ })).toBeVisible()
+
+  // The whole app has to open at the crag, not only keep running.
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await context.setOffline(true)
+  await page.goto('/#/')
+  await page.reload()
+  await page.getByLabel('Search a name or grade').fill('fissure')
+  await page.getByRole('link', { name: /Fissure/ }).click()
+  await page.getByRole('button', { name: 'Redpoint' }).click()
+  await page.getByLabel('Notes').fill('Without signal')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Without signal')).toBeVisible()
+  await page.goto('/#/settings')
+  await expect(page.getByText('1 change waiting').first()).toBeVisible()
+
+  await context.setOffline(false)
+  await expect(page.getByText('Synced').first()).toBeVisible()
+
+  await friend.getByRole('link', { name: 'Settings' }).click()
+  await friend.getByRole('button', { name: 'Sync now' }).click()
+  await friend.goto('/#/')
+  await friend.getByLabel('Search a name or grade').fill('ceuse')
+  await friend.getByRole('link', { name: /Céüse/ }).first().click()
+  await friend.getByRole('link', { name: /Fissure/ }).click()
+  await expect(friend.getByText('Without signal')).toBeVisible()
+  // Somebody else's entry is not a button.
+  await expect(friend.getByRole('button', { name: /Without signal/ })).toHaveCount(0)
+})
+
+test('photos reach the friend', async ({ page, friend }) => {
+  await register(page, 'Joel')
+  await addArea(page, 'Céüse')
+  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await expect(page.locator('.item img')).toBeVisible()
+  await page.locator('.item').click()
+  await page.getByLabel('Caption').fill('Evening light')
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  await register(friend, 'Marie', await inviteLink(page))
+  await showList(friend)
+  await friend.getByRole('link', { name: /Céüse/ }).click()
+  await expect(friend.getByRole('img', { name: 'Evening light' })).toBeVisible()
+})
+
+test('entries made without an account move into the group', async ({ page, friend }) => {
+  await startAlone(page)
+  await addArea(page, 'Local Crag')
+  await page.goto('/#/register')
+  await expect(page.getByText('1 area or climb from this device')).toBeVisible()
+  await register(page, 'Joel')
+  await register(friend, 'Marie', await inviteLink(page))
+  await showList(friend)
+  await expect(friend.getByRole('link', { name: /Local Crag/ })).toBeVisible()
+})
+
+test('a backup restores everything on another device, once', async ({ page, friend }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await expect(page.locator('.item img')).toBeVisible()
+  await page.goto('/#/settings')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save backup' }).click(),
+  ])
+  const file = await download.path()
+
+  await startAlone(friend)
+  await friend.goto('/#/settings')
+  await friend.locator('input[type=file]').setInputFiles({ name: 'b.zip', mimeType: 'application/zip', buffer: await readAll(file) })
+  await expect(friend.getByRole('status')).toContainText('5 entries added')
+  await friend.locator('input[type=file]').setInputFiles({ name: 'b.zip', mimeType: 'application/zip', buffer: await readAll(file) })
+  await expect(friend.getByRole('status')).toContainText('0 entries added')
+  await friend.goto('/#/logbook')
+  await friend.getByRole('link', { name: /Moss Roof/ }).first().click()
+  await expect(friend.locator('.item img')).toBeVisible()
+})
+
+test('deleting an area can be undone', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.goto('/#/')
+  await showList(page)
+  await page.getByRole('link', { name: /Magic Wood/ }).click()
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('dialog')).toContainText('1 route')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('link', { name: /Magic Wood/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('link', { name: /Magic Wood/ }).click()
+  await expect(page.getByRole('link', { name: /Moss Roof/ })).toBeVisible()
+})
+
+test('switches language without leaving the page', async ({ page }) => {
+  await startAlone(page)
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Deutsch' }).click()
+  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Français' }).click()
+  await expect(page.getByRole('heading', { name: 'Réglages' })).toBeVisible()
+})
+
+async function readAll(path: string): Promise<Buffer> {
+  const { readFile } = await import('node:fs/promises')
+  return readFile(path)
+}

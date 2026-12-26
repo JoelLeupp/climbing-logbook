@@ -1,0 +1,59 @@
+# Product
+
+## What it is for
+
+A trip journal for a small group of climbing friends, about 1 to 10 people. It is organised the way a
+trip is: area, sector, climb, ascent. It is used in two situations that matter equally:
+
+- **At the crag, on a phone.** Often without signal, in the sun, with chalky hands. Logging an ascent
+  has to take one or two taps.
+- **At home, on a bigger screen.** Planning the next trip, adding sectors and climbs, looking at photos.
+
+## Words
+
+The same words are used in the app, the code and the docs.
+
+| Word        | Meaning                                                                          |
+| ----------- | -------------------------------------------------------------------------------- |
+| Area        | A climbing area. Contains sectors.                                               |
+| Sector      | A part of an area. Contains climbs.                                              |
+| Climb       | One route or one boulder.                                                        |
+| Grade       | French / Fontainebleau scale from 4a to 9c+, the same for routes and boulders.   |
+| Log         | One person's entry for one climb: flash, redpoint, project or todo.              |
+| Flash       | Climbed on the very first attempt.                                               |
+| Redpoint    | Climbed after earlier attempts.                                                  |
+| Project     | Attempts without success so far.                                                 |
+| Todo        | Seen, wanted, not tried.                                                         |
+| Group       | The people who share a logbook. Everyone belongs to exactly one.                 |
+| Invite code | Lets a new person join a group. Any member can renew it, which ends the old one. |
+
+## What it does
+
+- **Areas, sectors, climbs.** Create, edit and delete them. An area gets its position from GPS, a tap on
+  the map, a place search or typed coordinates. Sectors and climbs may have their own position and
+  otherwise appear at their parent's.
+- **Logging.** Flash is one tap. Redpoint and attempts ask for the number of attempts. Every entry can be
+  undone right away and edited later. Flash is only offered before the first attempt, and logging an
+  attempt or ascent takes the climb off the todo list.
+- **Photos and videos** on areas, sectors, climbs and log entries.
+- **Comments** on climbs.
+- **Search** by name or grade across the whole logbook, ignoring accents.
+- **Logbook page.** Sends by grade, hardest flash and redpoint, open projects, todo list, diary.
+- **Nearby area.** If GPS was allowed before, the start page points to an area within 2 km.
+- **Groups** with invite codes. Several groups can share a server without seeing each other.
+- **Backup** to a zip file with all entries and photos, and back.
+
+## Who may change what
+
+Areas, sectors, climbs and their photos belong to the group: every member may edit and delete them. Log
+entries, their photos and comments belong to the person who wrote them. The server keeps every version of
+every record, so an unwanted change can be traced.
+
+## What it does not do
+
+- No public database, no community features, no search engine pages.
+- No membership in several groups at once.
+- No push notifications.
+- No iOS app. The browser version works on an iPhone and can be added to its home screen.
+- No downloading of whole map regions. The free map servers forbid it, so only tiles that were looked at
+  are kept.
