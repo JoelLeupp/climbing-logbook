@@ -127,6 +127,21 @@ try {
   })
   await expect(videos).toHaveCount(1, { timeout: 120_000 })
   await expect(page.locator('.item img')).toHaveCount(2)
+  console.log(
+    'Stored files:',
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const open = indexedDB.open('climbing-logbook')
+        open.onsuccess = () => resolve(open.result)
+      })
+      const files = await new Promise<{ blob: Blob }[]>((resolve) => {
+        const all = db.transaction('files').objectStore('files').getAll()
+        all.onsuccess = () => resolve(all.result)
+      })
+      db.close()
+      return files.map(({ blob }) => `${blob.type} ${blob.size}`)
+    }),
+  )
   const converted = await describe()
   console.log('The video:', converted)
   expect(converted).toMatchObject({ width: 720, height: 1280 })
