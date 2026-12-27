@@ -149,7 +149,8 @@ try {
   })
   console.log('Map tiles kept for offline use:', kept)
   await page.getByRole('button', { name: 'List', exact: true }).click()
-  await page.getByRole('link', { name: /Magic Wood/ }).click()
+  // The walk ended nearby, so the app also points to this area above the list.
+  await page.getByRole('listitem').getByRole('link', { name: /Magic Wood/ }).click()
   await page.getByRole('link', { name: /Moss Roof/ }).click()
   await expect(page.getByRole('heading', { name: 'Moss Roof' })).toBeVisible()
 
