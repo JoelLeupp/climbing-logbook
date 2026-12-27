@@ -2,6 +2,7 @@ import {
   gradeRank,
   isSend,
   type Area,
+  type Cheer,
   type Climb,
   type Comment,
   type DataByType,
@@ -14,7 +15,8 @@ import {
 } from '@logbook/shared'
 
 type Base = Pick<Entity, 'id' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'>
-export type LogItem = Log & Base
+export type CheerItem = Cheer & Base
+export type LogItem = Log & Base & { cheers: CheerItem[] }
 export type CommentItem = Comment & Base
 export type PhotoItem = Photo & Base
 export type AreaItem = Area & Base & { sectors: SectorItem[]; climbs: ClimbItem[] }
@@ -81,7 +83,13 @@ export function buildView(entities: Entity[], userId: string): View {
     parent.area.climbs.push(full)
   }
 
-  for (const log of pick('log')) climb.get(log.climbId)?.logs.push(log)
+  const log = new Map<string, LogItem>()
+  for (const item of pick('log')) {
+    const full: LogItem = { ...item, cheers: [] }
+    log.set(item.id, full)
+    climb.get(item.climbId)?.logs.push(full)
+  }
+  for (const cheer of pick('cheer')) log.get(cheer.logId)?.cheers.push(cheer)
   for (const comment of pick('comment')) climb.get(comment.climbId)?.comments.push(comment)
 
   const photos = new Map<string, PhotoItem[]>()

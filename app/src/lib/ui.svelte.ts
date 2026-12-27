@@ -1,6 +1,10 @@
+import { localDay } from './day.ts'
+
 interface Toast {
   id: number
   text: string
+  /** A second line for something to celebrate. */
+  detail?: string
   /** Numbers and grades, like a logbook line. */
   mono?: boolean
   error?: boolean
@@ -47,6 +51,5 @@ export function remembered<T extends string>(key: string, fallback: T) {
 
 /** Today in local time as YYYY-MM-DD. */
 export function today(): string {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  return localDay(Date.now())
 }

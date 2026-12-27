@@ -1,4 +1,6 @@
 import type { Log } from '@logbook/shared'
+import { earnedBetween, titleOf } from './achievements.svelte.ts'
+import { db } from './db.ts'
 import { t } from './i18n.svelte.ts'
 import { session } from './session.svelte.ts'
 import { remove, save, store, undelete } from './store.svelte.ts'
@@ -19,7 +21,10 @@ function flashCount(climb: ClimbItem): number {
 export async function logClimb(climb: ClimbItem, data: Log, onedit?: (id: string) => void) {
   const todos = climb.logs.filter((log) => log.status === 'todo' && log.createdBy === session.userId)
   const count = flashCount(climb)
+  const before = store.view
   const id = await save('log', data)
+  const saved = await db.entities.get(id)
+  const earned = saved ? earnedBetween(before, store.viewWith(saved)) : []
   if (data.status !== 'todo') for (const todo of todos) await remove(todo.id)
 
   const grade = climb.grade ?? ''
@@ -31,6 +36,9 @@ export async function logClimb(climb: ClimbItem, data: Log, onedit?: (id: string
   }[data.status]
   toasts.show({
     text,
+    detail: earned.length
+      ? `${t('newAchievement')}: ${titleOf(earned[0]!)}${earned.length > 1 ? ` +${earned.length - 1}` : ''}`
+      : undefined,
     mono: data.status !== 'todo',
     actions: [
       ...(onedit ? [{ label: t('details'), run: () => onedit(id) }] : []),

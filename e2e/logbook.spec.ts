@@ -79,7 +79,30 @@ async function addClimb(page: Page, sector: string, name: string, grade: string)
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
 
+/** Waits until the server has every change and photo. "Synced" also shows in the moment before a sync starts. */
+async function allSent(page: Page) {
+  const waiting = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          const open = indexedDB.open('climbing-logbook')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const transaction = open.result.transaction(['entities', 'files'])
+            const changes = transaction.objectStore('entities').index('dirty').count(1)
+            const files = transaction.objectStore('files').index('uploaded').count(0)
+            transaction.oncomplete = () => {
+              open.result.close()
+              resolve(changes.result + files.result)
+            }
+          }
+        }),
+    )
+  await expect.poll(waiting).toBe(0)
+}
+
 async function inviteLink(page: Page): Promise<string> {
+  await allSent(page)
   await page.goto('/#/settings')
   return `/#/join/${await page.locator('.code').innerText()}`
 }
@@ -157,6 +180,82 @@ test('logs offline, then shares with a friend', async ({ page, friend, context }
   await expect(friend.getByText('Without signal')).toBeVisible()
   // Somebody else's entry is not a button.
   await expect(friend.getByRole('button', { name: /Without signal/ })).toHaveCount(0)
+})
+
+test('friends see each other’s ascents in the feed and give fist bumps', async ({ page, friend }) => {
+  await register(page, 'Joel')
+  await page.getByRole('link', { name: 'Feed' }).click()
+  await expect(page.getByText('You are the only one in the group')).toBeVisible()
+  await addArea(page, 'Céüse')
+  await addClimb(page, 'Berger', 'Fissure', '6a+')
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+
+  await register(friend, 'Marie', await inviteLink(page))
+  await friend.getByRole('link', { name: 'Feed' }).click()
+  const outing = friend.getByRole('article', { name: /Joel, Céüse/ })
+  await expect(outing).toContainText('Route 6a, Route 6a Flash')
+  const bump = outing.getByRole('button', { name: 'Fist bump for Joel: Fissure' })
+  await bump.click()
+  await expect(bump).toHaveAttribute('aria-pressed', 'true')
+  await allSent(friend)
+
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Sync now' }).click()
+  await page.getByRole('link', { name: 'Feed' }).click()
+  await expect(page.getByText('Fist bump from Marie')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Fist bump for/ })).toHaveCount(0)
+
+  await friend.goto('/#/feed')
+  await bump.click()
+  await expect(bump).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('achievements appear with the ascent and go with it', async ({ page }) => {
+  await startAlone(page)
+  await expect(page.getByRole('link', { name: 'Feed' })).toHaveCount(0)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  const climb = page.url()
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Achievement: Route 7a +1')
+
+  await page.goto('/#/achievements')
+  await expect(page.getByRole('link', { name: /^Route 7a, Reached on .*, Moss Roof/ })).toBeVisible()
+  await expect(page.getByText('Climb 7b or harder')).toBeVisible()
+
+  await page.goto(climb)
+  await page.getByRole('button', { name: /^Flash Flash/ }).click()
+  await page.getByRole('button', { name: 'Delete entry' }).click()
+  await page.getByRole('dialog', { name: 'Delete entry' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.goto('/#/achievements')
+  await expect(page.getByText('Your first achievement comes with your first send.')).toBeVisible()
+})
+
+test('the year becomes a picture with the chosen photos', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await expect(page.locator('.item img')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Logbook', exact: true }).click()
+  await page.getByRole('link', { name: /Climbing year/ }).click()
+  const picture = page.getByRole('img', { name: /Climbing year.*1 climbed.*Hardest route: Moss Roof 7a/ })
+  await expect(picture).toBeVisible()
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1350])
+
+  const before = await picture.getAttribute('src')
+  const photo = page.getByRole('button', { name: 'Photo', pressed: true })
+  await photo.click()
+  await expect(photo).toHaveCount(0)
+  await expect(picture).not.toHaveAttribute('src', before!)
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save picture' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.jpg$/)
 })
 
 test('photos reach the friend', async ({ page, friend }) => {

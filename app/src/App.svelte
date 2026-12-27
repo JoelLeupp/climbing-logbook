@@ -2,6 +2,7 @@
   import BookOpen from '@lucide/svelte/icons/book-open'
   import Mountain from '@lucide/svelte/icons/mountain'
   import Settings from '@lucide/svelte/icons/settings'
+  import Users from '@lucide/svelte/icons/users'
   import Missing from './components/Missing.svelte'
   import SyncBadge from './components/SyncBadge.svelte'
   import Toast from './components/Toast.svelte'
@@ -10,12 +11,15 @@
   import { session } from './lib/session.svelte.ts'
   import { store } from './lib/store.svelte.ts'
   import { viewport } from './lib/ui.svelte.ts'
+  import AchievementsPage from './pages/AchievementsPage.svelte'
   import AreaPage from './pages/AreaPage.svelte'
   import AccountPage from './pages/AccountPage.svelte'
   import ClimbPage from './pages/ClimbPage.svelte'
+  import FeedPage from './pages/FeedPage.svelte'
   import HomePage from './pages/HomePage.svelte'
   import LogbookPage from './pages/LogbookPage.svelte'
   import SettingsPage from './pages/SettingsPage.svelte'
+  import YearPage from './pages/YearPage.svelte'
 
   const page = $derived(router.parts[0] ?? 'home')
   const id = $derived(router.parts[1] ?? '')
@@ -25,7 +29,13 @@
 
   const tabs = $derived([
     { href: '#/', label: t('areas'), icon: Mountain, active: ['home', 'area', 'sector', 'climb'].includes(page) },
-    { href: '#/logbook', label: t('logbook'), icon: BookOpen, active: page === 'logbook' },
+    ...(session.group ? [{ href: '#/feed', label: t('feed'), icon: Users, active: page === 'feed' }] : []),
+    {
+      href: '#/logbook',
+      label: t('logbook'),
+      icon: BookOpen,
+      active: ['logbook', 'achievements', 'year'].includes(page),
+    },
     { href: '#/settings', label: t('settings'), icon: Settings, active: page === 'settings' },
   ])
 </script>
@@ -57,6 +67,12 @@
           {#key id}<ClimbPage {climb} />{/key}
         {:else if page === 'logbook'}
           <LogbookPage />
+        {:else if page === 'feed'}
+          <FeedPage />
+        {:else if page === 'achievements'}
+          <AchievementsPage />
+        {:else if page === 'year'}
+          <YearPage year={id} />
         {:else if page === 'settings'}
           <SettingsPage />
         {:else}
@@ -137,7 +153,8 @@
     bottom: 0;
     z-index: 100;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     padding-bottom: var(--safe-bottom);
     border-top: 1px solid var(--hairline);
     background: var(--card);

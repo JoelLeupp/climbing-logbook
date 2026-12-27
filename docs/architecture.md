@@ -26,13 +26,19 @@ because a crag is exactly where there is no signal.
 ## Data
 
 Everything is an entity with an id made on the device, a type and its data: `area`, `sector`, `climb`,
-`log`, `comment` or `photo`. The Zod schemas in [`shared/model.ts`](../shared/model.ts) define the data and
+`log`, `comment`, `cheer` or `photo`. The Zod schemas in [`shared/model.ts`](../shared/model.ts) define the data and
 are checked on both sides.
 
 Deleting sets a flag. Records below a deleted one are not touched, they only stop being shown. So undoing
 brings back an area with all its climbs and ascents.
 
-Statistics are always calculated from the log entries and never stored.
+Statistics are always calculated from the log entries and never stored. The same goes for achievements
+([`achievements.ts`](../app/src/lib/achievements.ts)), the feed ([`feed.ts`](../app/src/lib/feed.ts)) and the
+year in review ([`year.ts`](../app/src/lib/year.ts)). So correcting an entry corrects them too, and "every climb
+in the sector" is open again when somebody adds a climb there.
+
+A server refuses a whole sync that contains a record type it does not know. After adding a type, update the
+server before the apps.
 
 ## Sync
 

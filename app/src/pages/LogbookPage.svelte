@@ -1,13 +1,18 @@
 <script lang="ts">
   import { GRADE_TIERS, gradeTier, isSend } from '@logbook/shared'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import AchievementRow from '../components/AchievementRow.svelte'
   import ClimbList from '../components/ClimbList.svelte'
   import GradeBadge from '../components/GradeBadge.svelte'
   import Segmented from '../components/Segmented.svelte'
   import StatusIcon from '../components/StatusIcon.svelte'
+  import { highlights, nextGoals } from '../lib/achievements.ts'
+  import { achievementsIn } from '../lib/achievements.svelte.ts'
   import { formatDay, t, tn } from '../lib/i18n.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { byNewest, statsOf, type ClimbItem, type LogItem } from '../lib/view.ts'
+  import { yearsOf } from '../lib/year.ts'
 
   const PAGE = 30
   let kind = $state<'all' | 'route' | 'boulder'>('all')
@@ -23,6 +28,14 @@
       return { ...band, total: sent.length, flashed: sent.filter(({ log }) => log.status === 'flash').length }
     }),
   )
+  const achievements = $derived(achievementsIn(store.view))
+  const latest = $derived(
+    highlights(achievements)
+      .sort((a, b) => b.earned!.localeCompare(a.earned!))
+      .slice(0, 2),
+  )
+  const goals = $derived(nextGoals(achievements, 2))
+  const year = $derived(yearsOf(store.view, session.userId)[0])
   const most = $derived(Math.max(1, ...tiers.map((tier) => tier.total)))
 
   const entries = $derived(
@@ -82,29 +95,51 @@
       <span><strong class="mono">{stats.days}</strong> {t('daysOut')}</span>
     </p>
     <div class="grid">
-      <section class="card stack" aria-labelledby="by-grade">
-        <div class="row spread wrap">
-          <h2 id="by-grade">{t('sendsByGrade')}</h2>
-          <span class="legend small soft"><i></i>{t('flash')}<i class="light"></i>{t('redpoint')}</span>
-        </div>
-        <ul class="bars">
-          {#each tiers.toReversed() as tier (tier.tier)}
-            <li
-              style:--tier="var(--tier-{tier.tier})"
-              aria-label="{tier.from}–{tier.to}: {tier.total} {t('sent')}, {tier.flashed} {t('flashed')}"
-            >
-              <span class="mono small">{tier.from}–{tier.to}</span>
-              <span class="track">
-                {#if tier.flashed}<span class="bar" style:width="{(tier.flashed / most) * 100}%"></span>{/if}
-                {#if tier.total > tier.flashed}
-                  <span class="bar light" style:width="{((tier.total - tier.flashed) / most) * 100}%"></span>
-                {/if}
-              </span>
-              <span class="mono small count">{tier.total}</span>
-            </li>
-          {/each}
-        </ul>
-      </section>
+      <div class="stack">
+        <section class="card stack" aria-labelledby="by-grade">
+          <div class="row spread wrap">
+            <h2 id="by-grade">{t('sendsByGrade')}</h2>
+            <span class="legend small soft"><i></i>{t('flash')}<i class="light"></i>{t('redpoint')}</span>
+          </div>
+          <ul class="bars">
+            {#each tiers.toReversed() as tier (tier.tier)}
+              <li
+                style:--tier="var(--tier-{tier.tier})"
+                aria-label="{tier.from}–{tier.to}: {tier.total} {t('sent')}, {tier.flashed} {t('flashed')}"
+              >
+                <span class="mono small">{tier.from}–{tier.to}</span>
+                <span class="track">
+                  {#if tier.flashed}<span class="bar" style:width="{(tier.flashed / most) * 100}%"></span>{/if}
+                  {#if tier.total > tier.flashed}
+                    <span class="bar light" style:width="{((tier.total - tier.flashed) / most) * 100}%"></span>
+                  {/if}
+                </span>
+                <span class="mono small count">{tier.total}</span>
+              </li>
+            {/each}
+          </ul>
+        </section>
+        {#if latest.length || goals.length}
+          <section class="card stack">
+            <div class="row spread">
+              <h2>{t('achievements')}</h2>
+              <a class="link small all" href="#/achievements">{t('all')}</a>
+            </div>
+            <ul class="stack rows">
+              {#each [...latest, ...goals] as item (item.id)}<AchievementRow {item} />{/each}
+            </ul>
+          </section>
+        {/if}
+        {#if year}
+          <a class="card year" href="#/year/{year}">
+            <span class="grow">
+              <span class="name">{t('yearInReview', { year })}</span>
+              <span class="soft small">{t('yearText')}</span>
+            </span>
+            <ChevronRight />
+          </a>
+        {/if}
+      </div>
       <div class="stack">
         {#if stats.hardestFlash || stats.hardestRedpoint}
           <section class="card stack">
@@ -249,6 +284,25 @@
   .count {
     text-align: right;
     font-weight: 600;
+  }
+  .all {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    margin: -8px 0;
+    padding-left: 16px;
+  }
+  .rows {
+    gap: 14px;
+  }
+  .year {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+  }
+  .year:hover {
+    background: var(--panel);
   }
   .best,
   .projects a,

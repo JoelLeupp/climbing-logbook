@@ -18,6 +18,11 @@ class Store {
   pending = $derived(this.entities.filter((entity) => entity.dirty && !entity.error).length)
   refused = $derived(this.entities.filter((entity) => entity.error).length)
 
+  /** The logbook as it looks once this record is in it, without waiting for the refresh. */
+  viewWith(entity: LocalEntity) {
+    return buildView([...this.entities.filter(({ id }) => id !== entity.id), entity], session.userId)
+  }
+
   start() {
     liveQuery(() => db.entities.toArray()).subscribe((entities) => {
       this.entities = entities

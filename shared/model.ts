@@ -69,6 +69,9 @@ export const commentSchema = z.strictObject({
   text: text.trim().min(1),
 })
 
+/** A fist bump for somebody's log entry. */
+export const cheerSchema = z.strictObject({ logId: ref })
+
 export const MEDIA_TYPES = [
   'image/jpeg',
   'image/png',
@@ -92,6 +95,7 @@ export const schemas = {
   climb: climbSchema,
   log: logSchema,
   comment: commentSchema,
+  cheer: cheerSchema,
   photo: photoSchema,
 }
 
@@ -100,6 +104,7 @@ export type Sector = z.infer<typeof sectorSchema>
 export type Climb = z.infer<typeof climbSchema>
 export type Log = z.infer<typeof logSchema>
 export type Comment = z.infer<typeof commentSchema>
+export type Cheer = z.infer<typeof cheerSchema>
 export type Photo = z.infer<typeof photoSchema>
 export type LogStatus = Log['status']
 
@@ -109,6 +114,7 @@ export interface DataByType {
   climb: Climb
   log: Log
   comment: Comment
+  cheer: Cheer
   photo: Photo
 }
 export type EntityType = keyof DataByType
@@ -119,7 +125,7 @@ export interface Entity<T extends EntityType = EntityType> {
   id: string
   type: T
   data: DataByType[T]
-  /** Who created it. Logs and comments can only be changed by this person. */
+  /** Who created it. Logs, comments and cheers can only be changed by this person. */
   createdBy: string
   updatedBy: string
   createdAt: number
