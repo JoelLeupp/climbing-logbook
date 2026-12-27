@@ -350,6 +350,76 @@ test('switches language without leaving the page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Réglages' })).toBeVisible()
 })
 
+/** Everything that can be tapped and lies outside the part of the screen the phone leaves to the app. */
+const outOfReach = (page: Page, inside: string, safe: { right: number; bottom: number }) =>
+  page.evaluate(
+    ({ inside, safe }) => {
+      const right = visualViewport!.width - safe.right + 0.5
+      const bottom = visualViewport!.height - safe.bottom + 0.5
+      const found: string[] = []
+      for (const element of document.querySelectorAll<HTMLElement>(inside)) {
+        if (!element.checkVisibility()) continue
+        element.scrollIntoView({ block: 'center' })
+        const box = element.getBoundingClientRect()
+        if (box.right > right || box.bottom > bottom)
+          found.push(`${element.innerText || element.ariaLabel || element.tagName}: ${box.right}, ${box.bottom}`)
+      }
+      const { scrollWidth } = document.documentElement
+      if (scrollWidth > visualViewport!.width) found.push(`${location.hash} is ${scrollWidth} wide`)
+      return found
+    },
+    { inside, safe },
+  )
+
+const phones = [
+  { name: 'upright', size: { width: 360, height: 780 }, safe: { top: 36, right: 0, bottom: 48 }, text: 100 },
+  { name: 'upright with large text', size: { width: 360, height: 780 }, safe: { top: 36, right: 0, bottom: 48 }, text: 130 },
+  { name: 'on its side', size: { width: 780, height: 360 }, safe: { top: 24, right: 48, bottom: 0 }, text: 100 },
+  { name: 'large and on its side', size: { width: 915, height: 412 }, safe: { top: 24, right: 48, bottom: 24 }, text: 100 },
+]
+for (const { name, size, safe, text } of phones) {
+  test(`the buttons of the phone cover no button of the app: ${name}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile)
+    await page.setViewportSize(size)
+    await startAlone(page)
+    await addArea(page, 'Magic Wood')
+    const area = new URL(page.url()).hash
+    await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+    const climb = new URL(page.url()).hash
+    // What Capacitor sets on a phone with back and home buttons.
+    await page.evaluate(
+      ({ safe, text }) => {
+        const { style } = document.documentElement
+        for (const [edge, width] of Object.entries(safe)) style.setProperty(`--safe-area-inset-${edge}`, `${width}px`)
+        style.fontSize = `${text}%`
+      },
+      { safe, text },
+    )
+    const tappable = 'button, a[href], input, select, textarea'
+    const inDialog = tappable.replace(/[^,]+/g, 'dialog $&')
+
+    for (const [language, redpoint] of [
+      ['English', 'Redpoint'],
+      ['Deutsch', 'Rotpunkt'],
+      ['Français', 'Après travail'],
+    ] as const) {
+      await page.goto('/#/settings')
+      await page.getByRole('button', { name: language }).click()
+      for (const hash of ['#/settings', '#/', area, '#/logbook', '#/achievements', climb]) {
+        await page.goto(`/${hash}`)
+        await expect(page.locator('main').getByRole('button').or(page.locator('main a')).first()).toBeVisible()
+        expect.soft(await outOfReach(page, tappable, safe), `${language} ${hash}`).toEqual([])
+      }
+      await page.getByRole('button', { name: redpoint, exact: true }).click()
+      await expect(page.getByRole('dialog', { name: redpoint })).toBeVisible()
+      // The sheet slides in.
+      await page.locator('dialog').evaluate((sheet) => Promise.all(sheet.getAnimations().map((run) => run.finished)))
+      expect.soft(await outOfReach(page, inDialog, safe), `${language} dialog`).toEqual([])
+      await page.locator('dialog header button').click()
+    }
+  })
+}
+
 async function readAll(path: string): Promise<Buffer> {
   const { readFile } = await import('node:fs/promises')
   return readFile(path)

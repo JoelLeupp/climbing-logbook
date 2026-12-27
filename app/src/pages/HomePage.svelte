@@ -174,7 +174,7 @@
   .split {
     display: grid;
     grid-template-columns: 400px 1fr;
-    height: calc(100dvh - 60px);
+    height: calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));
   }
   .side {
     padding: 20px;

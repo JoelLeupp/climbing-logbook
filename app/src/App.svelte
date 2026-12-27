@@ -96,7 +96,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
-    padding-top: var(--safe-top);
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   }
   main {
     flex: 1;
@@ -111,8 +111,8 @@
     display: flex;
     align-items: center;
     gap: 28px;
-    height: 60px;
-    padding: 0 20px;
+    height: calc(60px + var(--safe-top));
+    padding: var(--safe-top) 20px 0;
     border-bottom: 1px solid var(--hairline);
     background: var(--card);
   }
@@ -172,5 +172,11 @@
   }
   .tabs a[aria-current] {
     color: var(--moss);
+  }
+  @media (min-width: 860px) {
+    .shell {
+      padding-top: 0;
+      padding-bottom: var(--safe-bottom);
+    }
   }
 </style>

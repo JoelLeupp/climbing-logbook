@@ -170,7 +170,8 @@
     justify-items: center;
     align-items: center;
     min-height: 100dvh;
-    padding: calc(24px + var(--safe-top)) var(--gutter) calc(32px + var(--safe-bottom));
+    padding: calc(24px + var(--safe-top)) calc(var(--gutter) + var(--safe-right)) calc(32px + var(--safe-bottom))
+      calc(var(--gutter) + var(--safe-left));
   }
   .box {
     width: min(420px, 100%);

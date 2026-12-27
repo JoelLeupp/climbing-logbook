@@ -40,7 +40,7 @@
   dialog {
     width: min(520px, 100vw);
     max-width: none;
-    max-height: min(92dvh, 900px);
+    max-height: min(92dvh, 900px, 100dvh - 2 * max(var(--safe-top), var(--safe-bottom)));
     padding: 0;
     border: 0;
     border-radius: var(--radius-l);
@@ -77,6 +77,7 @@
     dialog {
       width: 100vw;
       margin: auto 0 0;
+      padding: 0 var(--safe-right) 0 var(--safe-left);
       max-height: calc(100dvh - 24px - var(--safe-top));
       border-radius: var(--radius-l) var(--radius-l) 0 0;
     }

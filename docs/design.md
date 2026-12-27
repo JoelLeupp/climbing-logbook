@@ -38,6 +38,9 @@ There is one breakpoint, 860 px.
 ## Behaviour
 
 - Anything that can be tapped is at least 40 px high, main actions 44 px or more.
+- Nothing that can be tapped lies under the phone's own buttons or status bar. What touches an edge of the
+  screen keeps clear of it with `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left`.
+- No page is wider than a 360 px phone, in any language and with large text. Long button labels wrap.
 - Actions happen immediately and offer **Undo**. A question comes first only when something is lost for
   other people or for good.
 - Being offline is normal, not an error. The app says how many changes are waiting and nothing else changes.
