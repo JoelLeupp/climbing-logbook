@@ -221,7 +221,7 @@ export const en: Messages = {
   yearPhotosText: 'Choose up to 3 photos.',
   shareImage: 'Share picture',
   saveImage: 'Save picture',
-  shareFailed: 'The picture could not be shared.',
+  shareFailed: 'Sharing did not work.',
   previousYear: 'Year before',
   nextYear: 'Year after',
 
@@ -246,6 +246,14 @@ export const en: Messages = {
   timeline: 'Timeline',
   replayYear: 'Play the year',
   replayText: 'Where you were and what you climbed, in order on the map',
+  makeVideo: 'Share as a video',
+  yearVideo: 'Video of your climbing year',
+  makingVideo: 'Making your video',
+  keepAppOpen: 'Keep the app open until it is done.',
+  videoFailed: 'The video could not be made.',
+  videoWithoutTraces: 'Your traces are not in the video. They could show where you live.',
+  shareVideo: 'Share video',
+  saveVideo: 'Save video',
 
   welcome: 'Your climbing logbook',
   welcomeText: 'Keep areas, climbs, ascents and photos together with your friends, even without signal.',

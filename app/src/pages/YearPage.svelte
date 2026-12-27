@@ -9,7 +9,7 @@
   import { highlights } from '../lib/achievements.ts'
   import { achievementsIn } from '../lib/achievements.svelte.ts'
   import { t, tn } from '../lib/i18n.svelte.ts'
-  import { canShareImages, shareImage } from '../lib/platform.ts'
+  import { canShare, isCancelled, shareFile } from '../lib/platform.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { loadFile } from '../lib/sync.svelte.ts'
@@ -21,7 +21,7 @@
 
   const MAX_PHOTOS = 3
   const CHOICES = 24
-  const sharing = canShareImages()
+  const sharing = canShare('x.jpg', 'image/jpeg')
 
   const years = $derived(yearsOf(store.view, session.userId))
   const older = $derived(years.find((other) => other < year))
@@ -108,12 +108,9 @@
   async function share() {
     if (!file) return
     try {
-      await shareImage(`climbing-${year}.jpg`, file)
+      await shareFile(`climbing-${year}.jpg`, file)
     } catch (error) {
-      // Closing the Android share sheet counts as an error there.
-      if (!(error instanceof Error && /cancel/i.test(error.message))) {
-        toasts.show({ text: t('shareFailed'), error: true })
-      }
+      if (!isCancelled(error)) toasts.show({ text: t('shareFailed'), error: true })
     }
   }
 </script>

@@ -58,6 +58,8 @@ export const isOn = (trace: { startedAt: number; endedAt: number }, day: string)
 const TRAVEL = 1800
 const OVERVIEW = 1200
 const MAX_LENGTH = 90_000
+/** The part of a way in which the map moves to show both ends, before the line starts. */
+export const CAMERA = 0.4
 
 export interface Scene {
   stop: number
@@ -68,7 +70,7 @@ export interface Scene {
 }
 
 /** The film of the year in milliseconds. A full year plays faster than one with a few days out. */
-export function scenesOf(stops: Stop[]): Scene[] {
+export function scenesOf(stops: Stop[], maxLength = MAX_LENGTH): Scene[] {
   const scenes: Scene[] = []
   let from = 0
   const add = (stop: number, kind: Scene['kind'], length: number) => {
@@ -80,7 +82,7 @@ export function scenesOf(stops: Stop[]): Scene[] {
     add(index, 'stay', 900 + 350 * Math.min(moments.length, 10) + (photo ? 900 : 0) + (trace ? 3000 : 0))
   })
   if (stops.length) add(stops.length - 1, 'end', OVERVIEW)
-  const speed = Math.max(1, from / MAX_LENGTH)
+  const speed = Math.max(1, from / maxLength)
   return scenes.map((scene) => ({ ...scene, from: scene.from / speed, length: scene.length / speed }))
 }
 
@@ -101,6 +103,33 @@ export function frameAt(scenes: Scene[], stops: Stop[], time: number): Frame {
   const shown = { travel: 0, stay: Math.min(count, Math.ceil((part / 0.75) * count)), end: count }[scene.kind]
   return { stop: scene.stop, kind: scene.kind, part, shown }
 }
+
+/** The stops that were reached, without the one the person is still on the way to. */
+export const reachedAt = (stops: Stop[], { stop, kind }: Pick<Frame, 'stop' | 'kind'>) =>
+  stops.slice(0, kind === 'travel' ? stop : stop + 1)
+
+/** Each area once, with the days spent there. */
+export function visitsOf(reached: Stop[]): { area: AreaItem; days: number }[] {
+  const visits = new Map<AreaItem, number>()
+  for (const { area } of reached) visits.set(area, (visits.get(area) ?? 0) + 1)
+  return [...visits].map(([area, days]) => ({ area, days }))
+}
+
+/** The line from area to area. */
+export const hopsOf = (reached: Stop[]): Place[] =>
+  reached.flatMap(({ area }, index) => (reached[index - 1]?.area === area ? [] : [area]))
+
+/** Where the person is on the way to a stop. */
+export function travellerAt(stops: Stop[], { stop, part }: Frame): Place {
+  const to = stops[stop]!.area
+  const from = stops[stop - 1]?.area ?? to
+  const travelled = Math.max(0, (part - CAMERA) / (1 - CAMERA))
+  return { lat: from.lat + (to.lat - from.lat) * travelled, lng: from.lng + (to.lng - from.lng) * travelled }
+}
+
+/** What the map shows in a scene: both ends of a way, or the whole year at the start and at the end. */
+export const placesIn = (stops: Stop[], stop: number, kind: Scene['kind']): Place[] =>
+  kind === 'end' || stop === 0 ? stops.map(({ area }) => area) : [stops[stop - 1]!.area, stops[stop]!.area]
 
 /** The numbers until a point in the film. At its end they are the ones of the year in review. */
 export function totalsAt(stops: Stop[], stop: number, shown: number) {

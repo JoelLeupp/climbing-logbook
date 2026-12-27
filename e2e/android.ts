@@ -157,6 +157,21 @@ try {
   expect(Number(/(\d+) m,/.exec(walked)?.[1])).toBeGreaterThan(550)
   expect(await shell('dumpsys notification --noredact')).not.toContain('Trace is running')
 
+  // The video is made by the encoder of the phone and handed to the share sheet of Android.
+  await page.goto(`http://localhost/#/replay/${new Date().getFullYear()}`)
+  await page.getByRole('button', { name: 'Share as a video' }).first().click()
+  const video = page.getByLabel('Video of your climbing year')
+  await expect(video).toBeVisible({ timeout: 180_000 })
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(3)
+  await shot('video')
+  await page.getByRole('button', { name: 'Share video' }).click()
+  await expect
+    .poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 })
+    .toMatch(/chooser|resolver/i)
+  await shot('video-share')
+  await shell('input keyevent BACK')
+  await page.getByRole('button', { name: 'Close' }).click()
+
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')
   await page.getByRole('button', { name: 'Map', exact: true }).click()

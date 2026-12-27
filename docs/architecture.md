@@ -55,6 +55,10 @@ server before the apps.
 - [`journey.ts`](../app/src/lib/journey.ts) works out the animated year from the log entries, so it also plays
   years without any trace. Everything on the screen follows from one point in time, which is why it can be
   dragged back and forth. The map only loads tiles where it stops, to be fair to the free map servers.
+- [`yearVideo.ts`](../app/src/lib/yearVideo.ts) draws the same year frame by frame on a canvas and encodes it
+  on the device with WebCodecs and `mediabunny`, so no server sees it. Traces are taken out before anything is
+  drawn: a video gets passed on, and a trace may start at somebody's front door. WebCodecs needs https,
+  localhost or the Android app. Elsewhere the button is hidden.
 
 ## Sync
 

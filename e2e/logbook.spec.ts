@@ -345,6 +345,24 @@ test('plays the year on the map from the first day to the last', async ({ page }
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
 })
 
+test('the animated year becomes a video', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await page.goto(`/#/replay/${new Date().getFullYear()}`)
+  await page.getByRole('button', { name: 'Share as a video' }).first().click()
+  const video = page.getByLabel('Video of your climbing year')
+  await expect(video).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(3)
+  expect(await video.evaluate((element: HTMLVideoElement) => element.videoWidth / element.videoHeight)).toBeCloseTo(9 / 16)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save video' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.mp4$/)
+})
+
 test('a phone offers its camera, a computer does not', async ({ page, isMobile }) => {
   await startAlone(page)
   await addArea(page, 'Magic Wood')

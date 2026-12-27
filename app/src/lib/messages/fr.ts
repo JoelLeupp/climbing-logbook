@@ -221,7 +221,7 @@ export const fr: Messages = {
   yearPhotosText: 'Choisis jusqu’à 3 photos.',
   shareImage: 'Partager l’image',
   saveImage: 'Enregistrer l’image',
-  shareFailed: 'L’image n’a pas pu être partagée.',
+  shareFailed: 'Le partage n’a pas marché.',
   previousYear: 'Année précédente',
   nextYear: 'Année suivante',
 
@@ -246,6 +246,14 @@ export const fr: Messages = {
   timeline: 'Chronologie',
   replayYear: 'Revivre l’année',
   replayText: 'Où tu étais et ce que tu as grimpé, dans l’ordre sur la carte',
+  makeVideo: 'Partager en vidéo',
+  yearVideo: 'Vidéo de ton année de grimpe',
+  makingVideo: 'Création de ta vidéo',
+  keepAppOpen: 'Garde l’app ouverte jusqu’à la fin.',
+  videoFailed: 'La vidéo n’a pas pu être créée.',
+  videoWithoutTraces: 'Tes traces ne sont pas dans la vidéo. Elles pourraient montrer où tu habites.',
+  shareVideo: 'Partager la vidéo',
+  saveVideo: 'Enregistrer la vidéo',
 
   welcome: 'Votre carnet de grimpe',
   welcomeText: 'Gardez sites, lignes, réalisations et photos entre amis, même sans réseau.',
