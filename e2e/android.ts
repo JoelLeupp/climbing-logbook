@@ -44,6 +44,9 @@ try {
   // A real position, so the GPS button can be tried.
   await shell(`pm grant ${pkg} android.permission.ACCESS_FINE_LOCATION`)
   await shell(`pm grant ${pkg} android.permission.ACCESS_COARSE_LOCATION`)
+  // A narrow phone with back and home buttons instead of gestures.
+  await shell('wm density 480')
+  await shell('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton')
   await shell(`cmd locale set-app-locales ${pkg} --locales en-GB`)
   expect(await shell(`dumpsys package ${pkg}`)).toContain('DEBUGGABLE')
   await start()
@@ -67,6 +70,25 @@ try {
   await page.getByLabel('Name', { exact: true }).fill('Moss Roof')
   await page.getByLabel('Grade').selectOption('7a')
   await page.getByRole('button', { name: 'Save' }).click()
+
+  // German has the longest labels. The dialog still has to end above the buttons of the phone.
+  const climb = page.url()
+  await page.goto('http://localhost/#/settings')
+  await page.getByRole('button', { name: 'Deutsch' }).click()
+  await page.goto(climb)
+  await page.getByRole('button', { name: 'Rotpunkt', exact: true }).click()
+  await page.waitForTimeout(1000)
+  await shot('redpoint-german')
+  const room = await page.getByRole('button', { name: 'Speichern' }).evaluate((button) => {
+    const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom')) || 0
+    return visualViewport!.height - safe - button.getBoundingClientRect().bottom
+  })
+  expect(room).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Schliessen' }).click()
+  await page.goto('http://localhost/#/settings')
+  await page.getByRole('button', { name: 'English' }).click()
+  await page.goto(climb)
+
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Flash 7a')
   await shot('2-flash')

@@ -173,7 +173,7 @@
     position: relative;
     display: grid;
     grid-template-columns: 460px 1fr;
-    height: calc(100dvh - 60px);
+    height: calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));
   }
   .split.closed {
     grid-template-columns: 1fr;
