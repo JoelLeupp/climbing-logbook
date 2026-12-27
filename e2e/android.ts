@@ -1,10 +1,13 @@
-/** Installs the APK on a connected device or emulator and logs a climb in it. */
+/**
+ * Installs the debug APK on a connected device or emulator and logs a climb in it. Then installs the APK
+ * we publish over it, like an update on a phone, and checks that the climb is still there.
+ */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { _android as android, expect } from '@playwright/test'
 
 const pkg = 'io.github.joelleupp.climbinglogbook'
-const apk = process.argv[2]
-if (!apk) throw new Error('Usage: node e2e/android.ts <file.apk>')
+const [debugApk, publishedApk] = process.argv.slice(2)
+if (!debugApk || !publishedApk) throw new Error('Usage: node e2e/android.ts <debug.apk> <published.apk>')
 
 const out = 'test-results/android'
 mkdirSync(out, { recursive: true })
@@ -14,15 +17,20 @@ const [device] = await android.devices()
 if (!device) throw new Error('No Android device connected')
 device.setDefaultTimeout(60_000)
 const shell = async (command: string) => (await device.shell(command)).toString()
+const install = async (apk: string) => {
+  await device.installApk(readFileSync(apk))
+  console.log(apk, await shell(`dumpsys package ${pkg} | grep -E 'versionName|versionCode'`))
+}
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
 const shot = (name: string) => device.screenshot({ path: `${out}/${name}.png` })
 
 try {
-  await device.installApk(readFileSync(apk))
+  await install(debugApk)
   // A real position, so the GPS button can be tried.
   await shell(`pm grant ${pkg} android.permission.ACCESS_FINE_LOCATION`)
   await shell(`pm grant ${pkg} android.permission.ACCESS_COARSE_LOCATION`)
   await shell(`cmd locale set-app-locales ${pkg} --locales en-GB`)
+  expect(await shell(`dumpsys package ${pkg}`)).toContain('DEBUGGABLE')
   await start()
 
   let page = await (await device.webView({ pkg })).page()
@@ -80,6 +88,20 @@ try {
   await expect(page.getByText('Hardest sends')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Moss Roof').first()).toBeVisible()
   await shot('3-restarted-offline')
+
+  // The published APK cannot be inspected, so it only has to start and stay open. The debug APK then
+  // looks at the data it left behind.
+  await install(publishedApk)
+  expect(await shell(`dumpsys package ${pkg}`)).not.toContain('DEBUGGABLE')
+  await start()
+  await new Promise((resolve) => setTimeout(resolve, 8000))
+  expect((await shell(`pidof ${pkg}`)).trim()).not.toBe('')
+  await shot('4-updated')
+  await install(debugApk)
+  await start()
+  page = await (await device.webView({ pkg })).page()
+  await page.getByRole('link', { name: 'Logbook' }).click()
+  await expect(page.getByText('Moss Roof').first()).toBeVisible({ timeout: 30_000 })
   console.log('The APK works.')
 } catch (error) {
   await shot('failure').catch(() => {})

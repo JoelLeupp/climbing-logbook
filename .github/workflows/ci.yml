@@ -1,15 +1,18 @@
 name: CI
 
+# Every merge to main publishes a pre-release, every tag such as v2.0.1 a release. See docs/android.md.
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Only a newer push to the same pull request replaces a run: each merge gets its own pre-release.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -54,11 +57,28 @@ jobs:
       - name: Build the APK
         working-directory: app/android
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          # Android only installs an update whose code is not lower. All published APKs come from this
+          # workflow, so its run number always rises.
           VERSION_CODE: ${{ github.run_number }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            export VERSION_NAME="${GITHUB_REF_NAME#v}"
+          else
+            export VERSION_NAME="$(node -p 'require("../../package.json").version')+insider.$GITHUB_RUN_NUMBER"
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          else
+            echo '::notice::Signed with the public test key, see docs/android.md'
+          fi
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/climbing-logbook.apk"
+          ./gradlew --no-daemon assembleDebug assembleRelease
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/climbing-logbook.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$GITHUB_WORKSPACE/climbing-logbook.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: climbing-logbook-apk
@@ -90,9 +110,39 @@ jobs:
           exit 1
       - name: Try the APK in it
         timeout-minutes: 8
-        run: node e2e/android.ts climbing-logbook.apk
+        run: node e2e/android.ts "$RUNNER_TEMP/debug.apk" climbing-logbook.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-screenshots
           path: test-results/android
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, container, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: climbing-logbook-apk
+      - name: Publish the APK
+        run: |
+          # The notes list everything since the last full release.
+          last="$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')"
+          notes=(--generate-notes)
+          if [ -n "$last" ]; then notes+=(--notes-start-tag "$last"); fi
+
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            gh release create "insider-$GITHUB_RUN_NUMBER" climbing-logbook.apk --prerelease \
+              --target "$GITHUB_SHA" --title "Insider $GITHUB_RUN_NUMBER" "${notes[@]}"
+          elif gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # The release was written on the GitHub page, which also made the tag.
+            gh release upload "$GITHUB_REF_NAME" climbing-logbook.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" climbing-logbook.apk --verify-tag "${notes[@]}"
+          fi
