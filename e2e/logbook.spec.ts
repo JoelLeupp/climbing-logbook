@@ -236,7 +236,7 @@ test('the year becomes a picture with the chosen photos', async ({ page }) => {
   await addArea(page, 'Magic Wood')
   await addClimb(page, 'Bridge', 'Moss Roof', '7a')
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
-  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
   await expect(page.locator('.item img')).toBeVisible()
 
   await page.getByRole('link', { name: 'Logbook', exact: true }).click()
@@ -258,10 +258,26 @@ test('the year becomes a picture with the chosen photos', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.jpg$/)
 })
 
+test('a phone offers its camera, a computer does not', async ({ page, isMobile }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  const take = page.getByRole('button', { name: 'Take photo' })
+  if (!isMobile) {
+    await expect(page.getByRole('button', { name: 'Add photos' })).toBeVisible()
+    await expect(take).toBeHidden()
+    return
+  }
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), take.click()])
+  expect(await chooser.element().getAttribute('capture')).toBe('environment')
+  await chooser.setFiles({ name: 'camera.png', mimeType: 'image/png', buffer: pixel })
+  await expect(page.locator('.item img')).toBeVisible()
+  await expect(take).toBeVisible()
+})
+
 test('photos reach the friend', async ({ page, friend }) => {
   await register(page, 'Joel')
   await addArea(page, 'Céüse')
-  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
   await expect(page.locator('.item img')).toBeVisible()
   await page.locator('.item').click()
   await page.getByLabel('Caption').fill('Evening light')
@@ -289,7 +305,7 @@ test('a backup restores everything on another device, once', async ({ page, frie
   await addArea(page, 'Magic Wood')
   await addClimb(page, 'Bridge', 'Moss Roof', '7a')
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
-  await page.locator('input[type=file]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
   await expect(page.locator('.item img')).toBeVisible()
   await page.goto('/#/settings')
   const [download] = await Promise.all([

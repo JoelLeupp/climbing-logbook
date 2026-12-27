@@ -142,6 +142,7 @@ export const de = {
   // Photos
   photo: 'Foto',
   photos: 'Fotos und Videos',
+  takePhoto: 'Foto aufnehmen',
   addPhotos: 'Fotos hinzufügen',
   addingPhotos: 'Wird hinzugefügt',
   openPhoto: 'Foto öffnen',

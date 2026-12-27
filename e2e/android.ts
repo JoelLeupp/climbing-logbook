@@ -22,6 +22,21 @@ const install = async (apk: string) => {
   console.log(apk, await shell(`dumpsys package ${pkg} | grep -E 'versionName|versionCode'`))
 }
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
+/** Taps something in another app, found by a part of its description in the view tree. */
+async function tapOutside(pattern: RegExp) {
+  let tree = ''
+  for (let attempt = 0; attempt < 20; attempt++) {
+    tree = await shell('uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
+    const node = tree.match(/<node [^>]*>/g)?.find((text) => pattern.test(text))
+    const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
+    if (bounds) {
+      const [left, top, right, bottom] = bounds as [number, number, number, number]
+      return shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  throw new Error(`${pattern} is not on the screen: ${tree}`)
+}
 const shot = (name: string) => device.screenshot({ path: `${out}/${name}.png` })
 
 try {
@@ -56,6 +71,16 @@ try {
   await expect(page.getByRole('status')).toContainText('Flash 7a')
   await shot('2-flash')
 
+  // The camera app of the phone takes the photo.
+  await shell('pm grant com.android.camera2 android.permission.ACCESS_FINE_LOCATION')
+  await page.getByRole('button', { name: 'Take photo' }).click()
+  await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
+  await shot('camera-open')
+  await tapOutside(/resource-id="[^"]*shutter_button"/)
+  await tapOutside(/resource-id="[^"]*done_button"/)
+  await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
+  await shot('camera-photo')
+
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')
   await page.getByRole('button', { name: 'Map', exact: true }).click()
@@ -87,6 +112,7 @@ try {
   await page.getByRole('link', { name: 'Logbook' }).click()
   await expect(page.getByText('Hardest sends')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Moss Roof').first()).toBeVisible()
+  expect(await shell(`ls /sdcard/Android/data/${pkg}/files/Pictures`)).not.toContain('JPEG')
   await shot('3-restarted-offline')
 
   // The published APK cannot be inspected, so it only has to start and stay open. The debug APK then
