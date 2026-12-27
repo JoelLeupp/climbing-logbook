@@ -22,16 +22,18 @@ const install = async (apk: string) => {
   console.log(apk, await shell(`dumpsys package ${pkg} | grep -E 'versionName|versionCode'`))
 }
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
-/** Taps something in another app, found by a part of its description in the view tree. */
+/** Taps something in another app, found by a part of its description in the view tree. Returns the command. */
 async function tapOutside(pattern: RegExp) {
   let tree = ''
   for (let attempt = 0; attempt < 20; attempt++) {
-    tree = await shell('uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
+    tree = await shell('rm -f /data/local/tmp/view.xml; uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
     const node = tree.match(/<node [^>]*>/g)?.find((text) => pattern.test(text))
     const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
     if (bounds) {
       const [left, top, right, bottom] = bounds as [number, number, number, number]
-      return shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`)
+      const tap = `input tap ${(left + right) / 2} ${(top + bottom) / 2}`
+      await shell(tap)
+      return tap
     }
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
@@ -108,10 +110,13 @@ try {
     await shell(`pm grant com.android.camera2 android.permission.${permission}`)
   await page.getByRole('button', { name: 'Record video' }).click()
   await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
-  await tapOutside(/resource-id="[^"]*shutter_button"/)
+  // The button is there before the camera is ready.
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  // Its place cannot be looked up while filming, because the view tree is only readable when nothing moves.
+  const shutter = await tapOutside(/resource-id="[^"]*shutter_button"/)
   await new Promise((resolve) => setTimeout(resolve, 4000))
   await shot('camera-filming')
-  await tapOutside(/resource-id="[^"]*shutter_button"/)
+  await shell(shutter)
   await tapOutside(/resource-id="[^"]*done_button"/)
   await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 90_000 })
   await expect(page.locator('.item img')).toHaveCount(2)
@@ -179,6 +184,7 @@ try {
 } catch (error) {
   await shot('failure').catch(() => {})
   console.log(await shell('logcat -d -t 300').catch(String))
+  console.log(await shell("logcat -d | grep -E 'CAM_|MediaRecorder|StagefrightRecorder|chromium|FileChooser' | tail -n 150").catch(String))
   throw error
 } finally {
   await device.close()
