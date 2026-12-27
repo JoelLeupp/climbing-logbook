@@ -23,16 +23,19 @@ const install = async (apk: string) => {
   console.log(apk, await shell(`dumpsys package ${pkg} | grep -E 'versionName|versionCode'`))
 }
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
-/** Taps something in another app, found by a part of its description in the view tree. */
+/** Taps something in another app, found by a part of its description in the view tree. Returns the command. */
 async function tapOutside(pattern: RegExp) {
   let tree = ''
   for (let attempt = 0; attempt < 20; attempt++) {
-    tree = await shell('uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
+    tree = await shell('rm -f /data/local/tmp/view.xml; uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
     const node = tree.match(/<node [^>]*>/g)?.find((text) => pattern.test(text))
     const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
     if (bounds) {
       const [left, top, right, bottom] = bounds as [number, number, number, number]
-      return shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`)
+      // Above the middle: the camera draws its button half under the back and home buttons.
+      const tap = `input tap ${(left + right) / 2} ${Math.round(top + (bottom - top) / 4)}`
+      await shell(tap)
+      return tap
     }
     await new Promise((resolve) => setTimeout(resolve, 1000))
   }
@@ -99,8 +102,16 @@ try {
   await page.getByRole('button', { name: 'Take photo' }).click()
   await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
   await shot('camera-open')
-  await tapOutside(/resource-id="[^"]*shutter_button"/)
-  await tapOutside(/resource-id="[^"]*done_button"/)
+  // The button is there before the camera is ready, and then a tap does nothing.
+  for (let attempt = 1; ; attempt++) {
+    await tapOutside(/resource-id="[^"]*shutter_button"/)
+    try {
+      await tapOutside(/resource-id="[^"]*done_button"/)
+      break
+    } catch (error) {
+      if (attempt === 3) throw error
+    }
+  }
   await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
   await shot('camera-photo')
 
