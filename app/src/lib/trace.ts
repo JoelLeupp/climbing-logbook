@@ -89,6 +89,3 @@ export function pathUntil(trace: Trace, time: number): Place[] {
 }
 
 export const placeAt = (trace: Trace, time: number): Place => pathUntil(trace, time).at(-1)!
-
-export const lengthOf = (trace: Trace): number =>
-  trace.points.reduce((sum, _, i) => (i ? sum + distance(pointAt(trace, i - 1), pointAt(trace, i)) : 0), 0)

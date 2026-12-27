@@ -1,4 +1,4 @@
-import { gradeTier } from '@logbook/shared'
+import { MONO as mono, SANS as sans, colour, drawCover, drawGrade, loadFonts, write as writeOn } from './canvas.ts'
 
 /** Everything on the picture, already translated. */
 export interface YearPicture {
@@ -17,16 +17,11 @@ const PHOTO_HEIGHT = 620
 const MARGIN = 64
 const GAP = 8
 
-const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-
 /** The picture as a JPEG. */
 export async function drawYear(picture: YearPicture): Promise<Blob> {
-  const sans = '"Spline Sans Variable", sans-serif'
-  const mono = '"Spline Sans Mono Variable", monospace'
   const [images] = await Promise.all([
     Promise.all(picture.photos.map((blob) => createImageBitmap(blob))),
-    document.fonts.load(`650 40px ${sans}`),
-    document.fonts.load(`650 40px ${mono}`),
+    loadFonts(),
   ])
   const canvas = document.createElement('canvas')
   canvas.width = PICTURE.width
@@ -34,13 +29,8 @@ export async function drawYear(picture: YearPicture): Promise<Blob> {
   const c = canvas.getContext('2d')!
   const inner = PICTURE.width - 2 * MARGIN
 
-  const write = (text: string, x: number, y: number, font: string, fill: string, width = inner) => {
-    c.font = font
-    c.fillStyle = fill
-    let line = text
-    while (line.length > 1 && c.measureText(line).width > width) line = `${line.replace(/…$/, '').slice(0, -1).trimEnd()}…`
-    c.fillText(line, x, y)
-  }
+  const write = (text: string, x: number, y: number, font: string, fill: string, width = inner) =>
+    writeOn(c, text, x, y, font, fill, width)
 
   c.fillStyle = colour('--bg')
   c.fillRect(0, 0, PICTURE.width, PICTURE.height)
@@ -85,15 +75,7 @@ export async function drawYear(picture: YearPicture): Promise<Blob> {
     const y = PHOTO_HEIGHT + 272 + index * 116
     let left = MARGIN
     if (grade) {
-      const tier = gradeTier(grade)
-      c.fillStyle = colour(`--tier-${tier}`)
-      c.beginPath()
-      c.roundRect(MARGIN, y, 136, 84, 14)
-      c.fill()
-      c.textAlign = 'center'
-      const text = tier === 1 || tier === 3 ? colour('--tier-7') : colour('--bg')
-      write(grade, MARGIN + 68, y + 56, `650 42px ${mono}`, text)
-      c.textAlign = 'left'
+      drawGrade(c, grade, MARGIN, y)
       left += 164
     }
     write(label, left, y + 28, `450 28px ${sans}`, colour('--ink-soft'), PICTURE.width - MARGIN - left)
@@ -126,13 +108,7 @@ function drawPhotos(c: CanvasRenderingContext2D, images: ImageBitmap[]) {
       [large + GAP, low + GAP, width - large - GAP, low],
     ],
   }[Math.min(images.length, 3) as 1 | 2 | 3] as [number, number, number, number][]
-  boxes.forEach(([x, y, w, h], index) => {
-    const image = images[index]!
-    const scale = Math.max(w / image.width, h / image.height)
-    const sw = w / scale
-    const sh = h / scale
-    c.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, x, y, w, h)
-  })
+  boxes.forEach(([x, y, w, h], index) => drawCover(c, images[index]!, x, y, w, h))
 }
 
 /** Mountains in the colours of the app, for a year without photos. */

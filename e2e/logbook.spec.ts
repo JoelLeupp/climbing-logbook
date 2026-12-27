@@ -263,7 +263,7 @@ test('the year becomes a picture with the chosen photos', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.jpg$/)
 })
 
-test('a trace shows where the person was and when they climbed what', async ({ page, context }) => {
+test('a trace shows where the person was and what they climbed, in order', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'])
   const walkTo = (step: number) =>
     context.setGeolocation({ latitude: 46.55 + step * 0.0005, longitude: 9.43, accuracy: 5 })
@@ -278,35 +278,39 @@ test('a trace shows where the person was and when they climbed what', async ({ p
   const running = page.getByRole('region', { name: 'Trace is running' })
   await expect(running).toBeVisible()
   await expect(running.getByText('Waiting for GPS')).toHaveCount(0)
+  const line = page.locator('.line.trace')
   for (const step of [1, 2]) {
+    const before = await line.getAttribute('d')
     await walkTo(step)
-    await expect(running).toContainText(`${step === 1 ? 60 : 110} m`)
+    await expect(line).not.toHaveAttribute('d', before!)
   }
 
-  // It goes on after a restart, and the climb gets the time of the tap.
+  // It goes on after a restart, and the climb is on it.
   await page.goto(climb)
   await page.reload()
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
   await page.goto('/#/')
   await page.getByRole('link', { name: /Trace is running/ }).click()
-  await expect(running.getByRole('link', { name: /\d\d:\d\d 7a Moss Roof/ })).toBeVisible()
+  await expect(running.getByRole('link', { name: /^1 7a Moss Roof/ })).toBeVisible()
+  const before = await line.getAttribute('d')
   await walkTo(4)
-  await expect(running).toContainText('220 m')
+  await expect(line).not.toHaveAttribute('d', before!)
   await page.getByRole('button', { name: 'Stop trace' }).click()
 
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
-  await expect(page.getByText('220 m')).toBeVisible()
+  // Only the date and the order, no distance, duration or time of day.
+  await expect(page.locator('.panel')).not.toHaveText(/\d (m|km|min|h)\b|\d:\d\d/)
   await expect(page.locator('.line.trace')).toHaveAttribute('d', /L/)
-  await expect(page.locator('.marker-label')).toHaveText(/^\d\d:\d\d Moss Roof$/)
+  await expect(page.locator('.marker-label')).toHaveText('1 Moss Roof')
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
 
   await page.goto('/#/logbook')
   await page.getByRole('link', { name: 'Trace', exact: true }).click()
   await page.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByRole('link', { name: /Magic Wood.*220 m/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Magic Wood/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await page.getByRole('link', { name: /Magic Wood.*220 m/ }).click()
+  await page.getByRole('link', { name: /^Magic Wood/ }).click()
   await expect(page.locator('.line.trace')).toHaveAttribute('d', /L/)
 })
 
@@ -348,6 +352,24 @@ test('plays the year on the map from the first day to the last', async ({ page }
   await page.getByRole('slider', { name: 'Timeline' }).fill('0')
   await expect(page.getByText('0 climbed')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
+})
+
+test('the animated year becomes a video', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  await addClimb(page, 'Bridge', 'Moss Roof', '7a')
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
+  await page.goto(`/#/replay/${new Date().getFullYear()}`)
+  await page.getByRole('button', { name: 'Share as a video' }).first().click()
+  const video = page.getByLabel('Video of your climbing year')
+  await expect(video).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(3)
+  expect(await video.evaluate((element: HTMLVideoElement) => element.videoWidth / element.videoHeight)).toBeCloseTo(9 / 16)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save video' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.mp4$/)
 })
 
 test('a phone offers its camera, a computer does not', async ({ page, isMobile }) => {

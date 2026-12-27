@@ -11,7 +11,7 @@ only its own logbook.
 - **One app everywhere.** In the browser, installed on the desktop, or as an Android APK.
 - **Shared or alone.** Invite friends with a code, or use it on one device without any account.
 - **Something to look forward to.** Achievements, a feed with fist bumps, your year as a
-  picture and as an animated map, and a private GPS trace of your day.
+  picture, as an animated map and as a video to share, and a private GPS trace of your day.
 - **German, English and French.**
 
 ## Try it

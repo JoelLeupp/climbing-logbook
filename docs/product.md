@@ -51,9 +51,11 @@ The same words are used in the app, the code and the docs.
 - **Feed.** What everyone in the group climbed, by day and area, with photos, achievements and fist bumps.
   Only shown with an account.
 - **Year in review.** Numbers, hardest sends, favourite area and up to three photos as a picture to share.
-- **Trace.** Switched on and off by hand. Shows the way of the day on the map, with each climb where and when
-  it was logged, and plays it back. On Android it goes on with the screen off.
+- **Trace.** Switched on and off by hand. Shows the way of the day on the map, with each climb where it
+  was logged, numbered in the order of the day, and plays it back. No distances, durations or times of day: it
+  is about the climbs, not a hike. On Android it goes on with the screen off.
 - **Animated year.** Plays the year on the map in order: where, when, what was climbed, photos and traces.
+  It can be shared as a video of less than a minute, without the traces.
 - **Nearby area.** If GPS was allowed before, the start page points to an area within 2 km.
 - **Groups** with invite codes. Several groups can share a server without seeing each other.
 - **Backup** to a zip file with all entries, photos and videos, and back.

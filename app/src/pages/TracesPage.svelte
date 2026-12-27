@@ -4,16 +4,16 @@
   import Square from '@lucide/svelte/icons/square'
   import MapView from '../components/MapView.svelte'
   import MomentList from '../components/MomentList.svelte'
-  import { localDay, localTime } from '../lib/day.ts'
-  import { formatDay, formatDistance, formatDuration, t } from '../lib/i18n.svelte.ts'
-  import { momentsOn, spotsOf } from '../lib/journey.ts'
+  import { localDay } from '../lib/day.ts'
+  import { formatDay, t } from '../lib/i18n.svelte.ts'
+  import { momentsOn } from '../lib/journey.ts'
   import { isNative } from '../lib/platform.ts'
   import { now, recorder, startTrace } from '../lib/recorder.svelte.ts'
   import { go } from '../lib/router.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { markersOf } from '../lib/spots.ts'
   import { store } from '../lib/store.svelte.ts'
-  import { buildTrace, lengthOf } from '../lib/trace.ts'
+  import { buildTrace } from '../lib/trace.ts'
   import { toasts } from '../lib/ui.svelte.ts'
   import type { Place, TraceItem } from '../lib/view.ts'
 
@@ -60,15 +60,10 @@
   <h1>{t('traces')}</h1>
   {#if since}
     <section class="card stack" aria-label={t('traceRunning')}>
-      <div class="row spread wrap">
-        <h2>{t('traceRunning')}</h2>
-        <p class="mono small">
-          {formatDuration(Math.max(0, now.time - since))}{running ? `, ${formatDistance(lengthOf(running))}` : ''}
-        </p>
-      </div>
+      <h2>{t('traceRunning')}</h2>
       <div class="map">
         <MapView
-          markers={markersOf(spotsOf(moments, running))}
+          markers={markersOf(moments, running)}
           lines={[{ kind: 'trace', points: path }]}
           head={here}
           {focus}
@@ -79,7 +74,7 @@
         <Square size={16} fill="currentColor" />{t('stopTrace')}
       </button>
       <p class="soft small">{isNative ? t('traceHintApp') : t('traceHintBrowser')}</p>
-      {#if moments.length}<MomentList {moments} />{/if}
+      {#if moments.length}<MomentList {moments} numbered />{/if}
     </section>
   {:else}
     <section class="card stack">
@@ -94,11 +89,7 @@
         <li>
           <a href="#/trace/{trace.id}">
             <span class="name">{areasOf(trace) || t('trace')}</span>
-            <span class="soft small">
-              {formatDay(localDay(trace.startedAt))}, {localTime(trace.startedAt)}–{localTime(trace.endedAt)}, {formatDistance(
-                lengthOf(trace),
-              )}
-            </span>
+            <span class="soft small">{formatDay(localDay(trace.startedAt))}</span>
           </a>
         </li>
       {/each}

@@ -237,14 +237,14 @@ export const de = {
   yearPhotosText: 'Wähle bis zu 3 Fotos.',
   shareImage: 'Bild teilen',
   saveImage: 'Bild speichern',
-  shareFailed: 'Das Bild konnte nicht geteilt werden.',
+  shareFailed: 'Teilen hat nicht geklappt.',
   previousYear: 'Jahr davor',
   nextYear: 'Jahr danach',
 
   // Traces and the animated year
   trace: 'Spur',
   traces: 'Spuren',
-  traceText: 'Zeigt dir auf der Karte, wo du warst und wann du was geklettert hast. Nur du siehst deine Spuren.',
+  traceText: 'Zeigt dir auf der Karte, wo du warst und in welcher Reihenfolge du was geklettert hast. Nur du siehst deine Spuren.',
   startTrace: 'Spur starten',
   stopTrace: 'Spur beenden',
   traceRunning: 'Spur läuft',
@@ -263,6 +263,14 @@ export const de = {
   timeline: 'Zeitachse',
   replayYear: 'Jahr abspielen',
   replayText: 'Wo du warst und was du geklettert hast, der Reihe nach auf der Karte',
+  makeVideo: 'Als Video teilen',
+  yearVideo: 'Video deines Kletterjahrs',
+  makingVideo: 'Dein Video wird erstellt',
+  keepAppOpen: 'Lass die App offen, bis es fertig ist.',
+  videoFailed: 'Das Video konnte nicht erstellt werden.',
+  videoWithoutTraces: 'Deine Spuren sind nicht im Video. Sie könnten zeigen, wo du wohnst.',
+  shareVideo: 'Video teilen',
+  saveVideo: 'Video speichern',
 
   // Account and sync
   welcome: 'Euer Kletterlogbuch',
