@@ -151,11 +151,40 @@ try {
   await page.getByRole('button', { name: 'Stop trace' }).click()
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
   await shot('trace')
-  const walked = await page.locator('.panel').innerText()
-  console.log('Trace:', walked)
+  const walked = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('climbing-logbook')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const records = await new Promise<{ type: string; data: { points: number[][] } }[]>((resolve, reject) => {
+      const all = database.transaction('entities').objectStore('entities').getAll()
+      all.onsuccess = () => resolve(all.result)
+      all.onerror = () => reject(all.error)
+    })
+    database.close()
+    const lats = records.find(({ type }) => type === 'trace')!.data.points.map(([lat]) => lat!)
+    return Math.round((Math.max(...lats) - Math.min(...lats)) * 111_195)
+  })
+  console.log(`Trace: ${walked} m`)
   // 14 steps of 55 m, most of them with the screen off.
-  expect(Number(/(\d+) m,/.exec(walked)?.[1])).toBeGreaterThan(550)
+  expect(walked).toBeGreaterThan(550)
   expect(await shell('dumpsys notification --noredact')).not.toContain('Trace is running')
+
+  // The video is made by the encoder of the phone and handed to the share sheet of Android.
+  await page.goto(`http://localhost/#/replay/${new Date().getFullYear()}`)
+  await page.getByRole('button', { name: 'Share as a video' }).first().click()
+  const video = page.getByLabel('Video of your climbing year')
+  await expect(video).toBeVisible({ timeout: 180_000 })
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(3)
+  await shot('video')
+  await page.getByRole('button', { name: 'Share video' }).click()
+  await expect
+    .poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 })
+    .toMatch(/chooser|resolver/i)
+  await shot('video-share')
+  await shell('input keyevent BACK')
+  await page.getByRole('button', { name: 'Close' }).click()
 
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')

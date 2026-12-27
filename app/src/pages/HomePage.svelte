@@ -8,9 +8,9 @@
   import SearchBox from '../components/SearchBox.svelte'
   import Segmented from '../components/Segmented.svelte'
   import SyncBadge from '../components/SyncBadge.svelte'
-  import { countClimbs, formatDistance, formatDuration, t, tn } from '../lib/i18n.svelte.ts'
+  import { countClimbs, formatDistance, t, tn } from '../lib/i18n.svelte.ts'
   import { knownPosition } from '../lib/platform.ts'
-  import { now, recorder, startTrace } from '../lib/recorder.svelte.ts'
+  import { recorder, startTrace } from '../lib/recorder.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
   import { distance, search, type AreaItem, type ClimbItem, type Place, type SectorItem } from '../lib/view.ts'
@@ -95,7 +95,6 @@
   {#if recorder.since}
     <a class="note near running" href="#/trace">
       <span>{t('traceRunning')}</span>
-      <span class="mono small">{formatDuration(now.time - recorder.since)}</span>
     </a>
   {/if}
   {#if near}

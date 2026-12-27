@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { localTime } from '../lib/day.ts'
   import type { Moment } from '../lib/journey.ts'
   import GradeBadge from './GradeBadge.svelte'
   import StatusIcon from './StatusIcon.svelte'
 
-  let { moments }: { moments: Moment[] } = $props()
-  const timed = $derived(moments.some(({ time }) => time !== null))
+  /** `numbered` shows the order of the day, with the same numbers as on the map. */
+  let { moments, numbered = false }: { moments: Moment[]; numbered?: boolean } = $props()
 </script>
 
 <ul>
-  {#each moments as { climb, log, time } (log.id)}
+  {#each moments as { climb, log }, index (log.id)}
     <li>
       <a href="#/climb/{climb.id}">
-        {#if timed}<span class="mono small soft time">{time === null ? '' : localTime(time)}</span>{/if}
+        {#if numbered}<span class="mono small soft number">{index + 1}</span>{/if}
         <GradeBadge grade={climb.grade} />
         <span class="name">{climb.name}</span>
         <StatusIcon status={log.status} />
@@ -32,8 +31,8 @@
     min-height: 44px;
     text-decoration: none;
   }
-  .time {
-    min-width: 5ch;
+  .number {
+    min-width: 2ch;
   }
   .name {
     flex: 1;

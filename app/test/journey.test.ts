@@ -3,7 +3,8 @@ import { expect, it } from 'vitest'
 import { localTime, timeOf } from '../src/lib/day.ts'
 import type { RecordedPoint } from '../src/lib/db.ts'
 import { frameAt, placeOfMoment, scenesOf, spotsOf, momentsOn, stopsOf, totalsAt } from '../src/lib/journey.ts'
-import { buildTrace, lengthOf, pathUntil, placeAt } from '../src/lib/trace.ts'
+import { buildTrace, pathUntil, placeAt } from '../src/lib/trace.ts'
+import { markersOf } from '../src/lib/spots.ts'
 import { buildView, distance } from '../src/lib/view.ts'
 import { yearOf } from '../src/lib/year.ts'
 
@@ -33,6 +34,9 @@ const base = [
   climb('b', 'w'),
   climb('x', 'c'),
 ]
+
+const lengthOf = ({ points }: Trace) =>
+  points.reduce((sum, [lat, lng], i) => sum + (i ? distance({ lat: points[i - 1]![0], lng: points[i - 1]![1] }, { lat, lng }) : 0), 0)
 
 /** Metres north of the crag, minutes after 10:00. */
 const point = (metres: number, minutes: number, accuracy = 5): RecordedPoint => ({
@@ -109,6 +113,23 @@ it('places a climb where the trace was, but not when it was entered on the way h
   expect(place('b')).toEqual(crag)
   expect(place('own')).toEqual({ lat: 46.501, lng: 9.401 })
   expect(spotsOf(moments, null).map((spot) => spot.moments.length).sort()).toEqual([1, 2])
+})
+
+it('numbers the climbs on the map in the order of the day', () => {
+  const view = buildView(
+    [
+      ...base,
+      climb('c', 'w', { lat: 46.51, lng: 9.4 }),
+      log('b', 'flash', '2026-08-01', { time: '12:00' }),
+      log('a', 'flash', '2026-08-01', { time: '10:00' }),
+      log('c', 'flash', '2026-08-01', { time: '11:00' }),
+      log('a', 'redpoint', '2026-08-01', { time: '13:00' }),
+    ],
+    'me',
+  )
+  const moments = momentsOn(view, 'me', { startedAt: at('09:00'), endedAt: at('14:00') })
+  expect(markersOf(moments, null).map(({ label }) => label)).toEqual(['1, 3, 4 W', '2 c'])
+  expect(markersOf(moments.slice(2), null).map(({ label }) => label)).toEqual(['1–2 W'])
 })
 
 it('plays the year in order and ends with the numbers of the year in review', () => {

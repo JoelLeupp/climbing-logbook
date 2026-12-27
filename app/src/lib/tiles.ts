@@ -54,7 +54,8 @@ export async function trimTiles() {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_TILES)).map((key) => cache.delete(key)))
 }
 
-async function loadTile(url: string): Promise<Blob> {
+/** A picture of the map, kept for later. */
+export async function loadTile(url: string): Promise<Blob> {
   const cache = await caches.open(CACHE)
   const hit = await cache.match(url)
   if (hit && Date.now() - Number(hit.headers.get(STORED_AT)) < FRESH_MS) return hit.blob()

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
+  import Clapperboard from '@lucide/svelte/icons/clapperboard'
   import Images from '@lucide/svelte/icons/images'
   import { untrack } from 'svelte'
   import Film from '../components/Film.svelte'
@@ -7,12 +8,24 @@
   import MediaFile from '../components/MediaFile.svelte'
   import MomentList from '../components/MomentList.svelte'
   import Player from '../components/Player.svelte'
+  import VideoDialog from '../components/VideoDialog.svelte'
   import { formatDay, t } from '../lib/i18n.svelte.ts'
-  import { frameAt, scenesOf, stopsOf, totalsAt } from '../lib/journey.ts'
+  import {
+    frameAt,
+    hopsOf,
+    placesIn,
+    reachedAt,
+    scenesOf,
+    stopsOf,
+    totalsAt,
+    travellerAt,
+    visitsOf,
+  } from '../lib/journey.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { pathUntil } from '../lib/trace.ts'
   import type { Place } from '../lib/view.ts'
+  import { videoFormat } from '../lib/yearVideo.ts'
 
   let { year }: { year: string } = $props()
 
@@ -25,6 +38,15 @@
   let time = $state(0)
   let playing = $state(!matchMedia('(prefers-reduced-motion: reduce)').matches)
 
+  /** Whether this device can make videos. */
+  let filming = $state(false)
+  let sharing = $state(false)
+  void videoFormat().then((format) => (filming = format !== null))
+  function share() {
+    playing = false
+    sharing = true
+  }
+
   const frame = $derived(scenes.length ? frameAt(scenes, stops, time) : null)
   // These change rarely. The map and the list only follow them, not every frame.
   const index = $derived(frame?.stop ?? 0)
@@ -34,36 +56,20 @@
   const totals = $derived(stop ? totalsAt(stops, index, shown) : { days: 0, climbs: 0, areas: 0 })
   const moments = $derived(stop?.moments.slice(0, shown).reverse() ?? [])
 
-  const markers = $derived.by(() => {
-    const visits = new Map<string, { area: (typeof stops)[number]['area']; days: number }>()
-    for (const { area } of stops.slice(0, kind === 'travel' ? index : index + 1)) {
-      visits.set(area.id, { area, days: (visits.get(area.id)?.days ?? 0) + 1 })
-    }
-    return [...visits.values()].map(({ area, days }) => ({
+  const reached = $derived(stops.length ? reachedAt(stops, { stop: index, kind }) : [])
+  const markers = $derived(
+    visitsOf(reached).map(({ area, days }) => ({
       id: area.id,
       lat: area.lat,
       lng: area.lng,
       label: area.name,
       count: days,
       href: `/area/${area.id}`,
-    }))
-  })
-
-  const hops = $derived.by((): Place[] => {
-    const until = kind === 'travel' ? index : index + 1
-    return stops.slice(0, until).flatMap(({ area }, i) => (stops[i - 1]?.area === area ? [] : [area]))
-  })
-  /** The first part of a hop belongs to the map, which moves to show both ends. */
-  const travelled = $derived(frame?.kind === 'travel' ? Math.max(0, (frame.part - 0.4) / 0.6) : 1)
+    })),
+  )
+  const hops = $derived(hopsOf(reached))
   const head = $derived.by((): Place | null => {
-    if (!frame || !stop) return null
-    const from = stops[index - 1]?.area ?? stop.area
-    if (frame.kind === 'travel') {
-      return {
-        lat: from.lat + (stop.area.lat - from.lat) * travelled,
-        lng: from.lng + (stop.area.lng - from.lng) * travelled,
-      }
-    }
+    if (frame?.kind === 'travel') return travellerAt(stops, frame)
     return path.at(-1) ?? null
   })
   const path = $derived.by((): Place[] => {
@@ -90,13 +96,10 @@
     void scene
     return untrack(() => {
       if (!stop) return null
-      const first = index === 0 && kind !== 'end'
       const places =
-        kind === 'end' || (first && !(kind === 'stay' && stop.trace))
-          ? stops.map(({ area }) => area)
-          : kind === 'stay' && stop.trace
-            ? stop.trace.points.map(([lat, lng]) => ({ lat, lng }))
-            : [stops[index - 1]!.area, stop.area]
+        kind === 'stay' && stop.trace
+          ? stop.trace.points.map(([lat, lng]) => ({ lat, lng }))
+          : placesIn(stops, index, kind)
       const traced = kind === 'stay' && !!stop.trace
       return { place: stop.area, bounds: around(places), maxZoom: traced ? 16 : AREA_ZOOM }
     })
@@ -114,6 +117,11 @@
     {#snippet map()}<MapView replay {markers} {lines} {head} {focus} />{/snippet}
     <div class="row spread wrap top">
       <a class="soft small back" href="#/year/{year}"><ChevronLeft size={18} />{t('yearInReview', { year })}</a>
+      {#if filming}
+        <button type="button" class="button quiet icon film" aria-label={t('makeVideo')} title={t('makeVideo')} onclick={share}>
+          <Clapperboard size={20} />
+        </button>
+      {/if}
       <p class="numbers small">
         <span><strong class="mono">{totals.days}</strong> {t('yearDays')}</span>
         <span><strong class="mono">{totals.climbs}</strong> {t('yearClimbs')}</span>
@@ -136,13 +144,19 @@
     </div>
     <div class="moments">
       {#if kind === 'end'}
-        <a class="button" href="#/year/{year}"><Images size={18} />{t('yearText')}</a>
+        <div class="row wrap">
+          {#if filming}
+            <button type="button" class="button primary" onclick={share}><Clapperboard size={18} />{t('makeVideo')}</button>
+          {/if}
+          <a class="button" href="#/year/{year}"><Images size={18} />{t('yearText')}</a>
+        </div>
       {:else}
         <MomentList {moments} />
       {/if}
     </div>
   </Film>
 {/if}
+{#if sharing}<VideoDialog {year} {stops} onclose={() => (sharing = false)} />{/if}
 
 <style>
   .back {
@@ -156,6 +170,7 @@
     gap: 0 12px;
   }
   .numbers {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;

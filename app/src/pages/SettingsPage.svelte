@@ -5,7 +5,7 @@
   import SyncBadge from '../components/SyncBadge.svelte'
   import { exportBackup, importBackup } from '../lib/backup.ts'
   import { LANGUAGES, i18n, t, tn } from '../lib/i18n.svelte.ts'
-  import { saveFile } from '../lib/platform.ts'
+  import { isCancelled, saveFile } from '../lib/platform.ts'
   import { recorder } from '../lib/recorder.svelte.ts'
   import { go } from '../lib/router.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
@@ -25,8 +25,7 @@
     try {
       await work()
     } catch (error) {
-      // Closing the Android share sheet counts as an error there.
-      if (!(error instanceof Error && /cancel/i.test(error.message))) toasts.show({ text: failure, error: true })
+      if (!isCancelled(error)) toasts.show({ text: failure, error: true })
     } finally {
       busy = false
     }
