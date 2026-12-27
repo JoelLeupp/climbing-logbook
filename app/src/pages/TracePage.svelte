@@ -5,14 +5,14 @@
   import MapView from '../components/MapView.svelte'
   import MomentList from '../components/MomentList.svelte'
   import Player from '../components/Player.svelte'
-  import { localDay, localTime } from '../lib/day.ts'
-  import { formatDay, formatDistance, formatDuration, t } from '../lib/i18n.svelte.ts'
-  import { momentsOn, spotsOf } from '../lib/journey.ts'
+  import { localDay } from '../lib/day.ts'
+  import { formatDay, t } from '../lib/i18n.svelte.ts'
+  import { momentsOn } from '../lib/journey.ts'
   import { markersOf } from '../lib/spots.ts'
   import { go } from '../lib/router.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { remove, save, store } from '../lib/store.svelte.ts'
-  import { lengthOf, pathUntil } from '../lib/trace.ts'
+  import { pathUntil } from '../lib/trace.ts'
   import { toasts } from '../lib/ui.svelte.ts'
   import type { TraceItem } from '../lib/view.ts'
 
@@ -28,7 +28,7 @@
   const moments = $derived(momentsOn(store.view, session.userId, trace))
   const ended = $derived(time >= DURATION)
   const count = $derived(ended ? moments.length : moments.filter((moment) => moment.time !== null && moment.time <= clock).length)
-  const markers = $derived(markersOf(spotsOf(moments.slice(0, count), trace)))
+  const markers = $derived(markersOf(moments.slice(0, count), trace))
   const focus = $derived.by(() => {
     const lats = trace.points.map(([lat]) => lat)
     const lngs = trace.points.map(([, lng]) => lng)
@@ -62,16 +62,10 @@
       <Trash2 size={18} />
     </button>
   </div>
-  <div class="row spread wrap">
-    <h1>{formatDay(localDay(trace.startedAt))}</h1>
-    <p class="small soft">{formatDistance(lengthOf(trace))}, {formatDuration(trace.endedAt - trace.startedAt)}</p>
-  </div>
-  <div>
-    <Player bind:time duration={DURATION} label={localTime(clock)} />
-    <p class="mono clock" aria-hidden="true">{localTime(clock)}</p>
-  </div>
+  <h1>{formatDay(localDay(trace.startedAt))}</h1>
+  <Player bind:time duration={DURATION} label={moments[count - 1]?.climb.name ?? t('trace')} />
   <div class="moments">
-    {#if moments.length}<MomentList {moments} />{:else}<p class="soft">{t('climbedNothing')}</p>{/if}
+    {#if moments.length}<MomentList {moments} numbered />{:else}<p class="soft">{t('climbedNothing')}</p>{/if}
   </div>
 </Film>
 
@@ -85,10 +79,6 @@
   }
   h1 {
     font-size: 1.35rem;
-  }
-  .clock {
-    text-align: center;
-    font-weight: 600;
   }
   @media (max-width: 859px) {
     .moments {

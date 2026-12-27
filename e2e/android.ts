@@ -151,10 +151,24 @@ try {
   await page.getByRole('button', { name: 'Stop trace' }).click()
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
   await shot('trace')
-  const walked = await page.locator('.panel').innerText()
-  console.log('Trace:', walked)
+  const walked = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('climbing-logbook')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const records = await new Promise<{ type: string; data: { points: number[][] } }[]>((resolve, reject) => {
+      const all = database.transaction('entities').objectStore('entities').getAll()
+      all.onsuccess = () => resolve(all.result)
+      all.onerror = () => reject(all.error)
+    })
+    database.close()
+    const lats = records.find(({ type }) => type === 'trace')!.data.points.map(([lat]) => lat!)
+    return Math.round((Math.max(...lats) - Math.min(...lats)) * 111_195)
+  })
+  console.log(`Trace: ${walked} m`)
   // 14 steps of 55 m, most of them with the screen off.
-  expect(Number(/(\d+) m,/.exec(walked)?.[1])).toBeGreaterThan(550)
+  expect(walked).toBeGreaterThan(550)
   expect(await shell('dumpsys notification --noredact')).not.toContain('Trace is running')
 
   // The video is made by the encoder of the phone and handed to the share sheet of Android.

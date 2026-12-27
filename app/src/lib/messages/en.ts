@@ -227,7 +227,7 @@ export const en: Messages = {
 
   trace: 'Trace',
   traces: 'Traces',
-  traceText: 'Shows on the map where you were and when you climbed what. Only you can see your traces.',
+  traceText: 'Shows on the map where you were and what you climbed, in order. Only you can see your traces.',
   startTrace: 'Start trace',
   stopTrace: 'Stop trace',
   traceRunning: 'Trace is running',

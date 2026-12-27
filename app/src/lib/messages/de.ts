@@ -235,7 +235,7 @@ export const de = {
   // Traces and the animated year
   trace: 'Spur',
   traces: 'Spuren',
-  traceText: 'Zeigt dir auf der Karte, wo du warst und wann du was geklettert hast. Nur du siehst deine Spuren.',
+  traceText: 'Zeigt dir auf der Karte, wo du warst und in welcher Reihenfolge du was geklettert hast. Nur du siehst deine Spuren.',
   startTrace: 'Spur starten',
   stopTrace: 'Spur beenden',
   traceRunning: 'Spur läuft',
