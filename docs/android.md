@@ -29,16 +29,17 @@ still connect later, and your entries come along.
 
 ## Sign with your own key
 
-Without a key of your own, insider APKs are signed with the test key in this repository. That key is public, so
+Without a key of your own, every APK is signed with the test key in this repository. That key is public, so
 anyone could sign an APK that Android accepts as an update. That is fine while you only install APKs from
-your own GitHub page. Releases need a key of your own. With Docker running, make one in an empty folder:
+your own GitHub page. Switch to a key of your own before you hand the app to others. With Docker running,
+make one in an empty folder:
 
 ```bash
 docker run --rm -it -v "${PWD}:/key" -w /key eclipse-temurin:21 sh -c "keytool -genkeypair -keystore logbook.jks -alias logbook -keyalg RSA -keysize 4096 -validity 14000 -dname CN=logbook && base64 logbook.jks > logbook.txt"
 ```
 
-It asks for a new password. Keep `logbook.jks` and the password safe, and never commit them: without them you can never publish an update again. Then add two
-secrets under **Settings > Secrets and variables > Actions** on GitHub:
+It asks for a new password. Keep `logbook.jks` and the password safe, and never commit
+them: without them you can never publish an update again. Then add two secrets under **Settings > Secrets and variables > Actions** on GitHub:
 
 - `KEYSTORE_BASE64`: the whole content of `logbook.txt`
 - `KEYSTORE_PASSWORD`: the password you chose

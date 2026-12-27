@@ -71,9 +71,6 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
             echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo '::error::A release needs the secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD, see docs/android.md'
-            exit 1
           else
             echo '::notice::Signed with the public test key, see docs/android.md'
           fi
