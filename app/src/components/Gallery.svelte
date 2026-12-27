@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Camera from '@lucide/svelte/icons/camera'
   import ImagePlus from '@lucide/svelte/icons/image-plus'
   import type { Photo } from '@logbook/shared'
   import { t } from '../lib/i18n.svelte.ts'
@@ -18,6 +19,7 @@
   }: { parentType: Photo['parentType']; parentId: string; photos: PhotoItem[] } = $props()
 
   let input: HTMLInputElement
+  let camera: HTMLInputElement
   let busy = $state(0)
   let dragging = $state(false)
   let openId = $state<string | null>(null)
@@ -45,6 +47,11 @@
         busy--
       }
     }
+  }
+
+  function addChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    void add([...(event.currentTarget.files ?? [])])
+    event.currentTarget.value = ''
   }
 
   function saveCaption() {
@@ -87,20 +94,25 @@
       {#if photo.caption}<span class="caption">{photo.caption}</span>{/if}
     </button>
   {/each}
-  <button type="button" class={['add', { wide: photos.length === 0 }]} disabled={busy > 0} onclick={() => input.click()}>
-    <ImagePlus />
-    <span>{busy ? t('addingPhotos') : t('addPhotos')}</span>
-  </button>
+  <div class={['adds', { wide: photos.length === 0 }]}>
+    <button type="button" class="add camera" disabled={busy > 0} onclick={() => camera.click()}>
+      <Camera />
+      <span>{t('takePhoto')}</span>
+    </button>
+    <button type="button" class="add" disabled={busy > 0} onclick={() => input.click()}>
+      <ImagePlus />
+      <span>{busy ? t('addingPhotos') : t('addPhotos')}</span>
+    </button>
+  </div>
+  <!-- Android's file picker has no camera. Only an input with "capture" and exactly "image/*" opens it. -->
+  <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={addChosen} />
   <input
     bind:this={input}
     type="file"
     accept="image/*,video/mp4,video/webm,video/quicktime"
     multiple
     hidden
-    onchange={(event) => {
-      void add([...(event.currentTarget.files ?? [])])
-      event.currentTarget.value = ''
-    }}
+    onchange={addChosen}
   />
 </section>
 
@@ -171,22 +183,41 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .adds {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 130px;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .adds.wide {
+    flex-direction: row;
+    width: 100%;
+    height: 64px;
+  }
   .add {
+    flex: 1;
     display: grid;
     place-content: center;
     justify-items: center;
+    align-items: center;
     gap: 6px;
-    width: 130px;
     border: 1.5px dashed var(--line);
+    border-radius: var(--radius-l);
     background: none;
     color: var(--ink-soft);
     font-size: 0.9375rem;
   }
-  .add.wide {
+  .wide .add {
     grid-auto-flow: column;
-    width: 100%;
-    height: 64px;
     border-radius: var(--radius);
+  }
+  /* Computers have no camera to take along: there the button would only open the file picker again. */
+  @media not (pointer: coarse) {
+    .camera {
+      display: none;
+    }
   }
   .add:hover,
   .dragging .add {

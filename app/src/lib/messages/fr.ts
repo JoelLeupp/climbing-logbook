@@ -137,6 +137,7 @@ export const fr: Messages = {
 
   photo: 'Photo',
   photos: 'Photos et vidéos',
+  takePhoto: 'Prendre une photo',
   addPhotos: 'Ajouter des photos',
   addingPhotos: 'Ajout en cours',
   openPhoto: 'Ouvrir la photo',

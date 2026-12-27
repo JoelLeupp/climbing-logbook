@@ -137,6 +137,7 @@ export const en: Messages = {
 
   photo: 'Photo',
   photos: 'Photos and videos',
+  takePhoto: 'Take photo',
   addPhotos: 'Add photos',
   addingPhotos: 'Adding',
   openPhoto: 'Open photo',
