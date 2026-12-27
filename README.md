@@ -48,8 +48,9 @@ share it: phones need https for GPS and offline use in the browser.
 
 ## Android
 
-Every change is built into an APK by GitHub Actions. [docs/android.md](docs/android.md) explains where
-to get it, how to sign your own, and how to connect it to your server.
+Download the APK from the [releases page](https://github.com/JoelLeupp/climbing-logbook/releases). Every
+merge also publishes an insider pre-release there. [docs/android.md](docs/android.md) explains
+how to update, how to sign your own, and how to connect it to your server.
 
 ## Develop
 
