@@ -108,28 +108,9 @@ try {
 
   // A video as phones write it, made smaller by the WebView of the phone.
   const videos = page.getByRole('button', { name: 'Open video' })
-  const describe = async () => {
-    await videos.first().click()
-    const video = page.locator('dialog video')
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 }).toBeGreaterThan(0)
-    const found = await video.evaluate(async (v: HTMLVideoElement) => {
-      const { size, type } = await (await fetch(v.src)).blob()
-      return { size, type, width: v.videoWidth, height: v.videoHeight, seconds: v.duration }
-    })
-    await shot(`video-${await videos.count()}`)
-    await page.getByRole('button', { name: 'Close' }).click()
-    return found
-  }
-  await page.locator('input[type=file][multiple]').setInputFiles({
-    name: 'phone.mp4',
-    mimeType: 'video/mp4',
-    buffer: readFileSync(new URL('files/phone.mp4', import.meta.url)),
-  })
-  await expect(videos).toHaveCount(1, { timeout: 120_000 })
-  await expect(page.locator('.item img')).toHaveCount(2)
-  console.log(
-    'Stored files:',
-    await page.evaluate(async () => {
+  /** What the app stored. Read without showing the player, because that ends the whole emulator. */
+  const storedVideos = () =>
+    page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve) => {
         const open = indexedDB.open('climbing-logbook')
         open.onsuccess = () => resolve(open.result)
@@ -139,12 +120,30 @@ try {
         all.onsuccess = () => resolve(all.result)
       })
       db.close()
-      return files.map(({ blob }) => `${blob.type} ${blob.size}`)
-    }),
-  )
-  const converted = await describe()
+      const videos = files.map(({ blob }) => blob).filter((blob) => blob.type.startsWith('video/'))
+      return Promise.all(
+        videos.map(
+          ({ size, type }, index) =>
+            new Promise<{ size: number; type: string; width: number; height: number }>((resolve, reject) => {
+              const video = document.createElement('video')
+              video.onloadedmetadata = () => resolve({ size, type, width: video.videoWidth, height: video.videoHeight })
+              video.onerror = () => reject(new Error(video.error?.message))
+              video.src = URL.createObjectURL(videos[index]!)
+            }),
+        ),
+      )
+    })
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'phone.mp4',
+    mimeType: 'video/mp4',
+    buffer: readFileSync(new URL('files/phone.mp4', import.meta.url)),
+  })
+  await expect(videos).toHaveCount(1, { timeout: 120_000 })
+  await expect(page.locator('.item img')).toHaveCount(2)
+  const converted = await storedVideos()
   console.log('The video:', converted)
-  expect(converted).toMatchObject({ width: 720, height: 1280 })
+  expect(converted).toMatchObject([{ width: 720, height: 1280 }])
+  await shot('video')
 
   // The button opens the camera app for filming.
   for (const permission of ['CAMERA', 'RECORD_AUDIO'])
@@ -162,7 +161,7 @@ try {
     await shell(shutter)
     await tapOutside(/resource-id="[^"]*done_button"/, 5)
     await expect(videos).toHaveCount(2, { timeout: 60_000 })
-    console.log('The filmed video:', await describe())
+    console.log('With the filmed video:', await storedVideos())
   } catch (error) {
     console.log('::warning::The camera app of the emulator did not deliver a video.', String(error).slice(0, 300))
     await shot('camera-not-filmed')

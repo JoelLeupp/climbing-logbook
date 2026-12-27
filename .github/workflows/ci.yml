@@ -97,9 +97,8 @@ jobs:
           image='system-images;android-35;google_apis;x86_64'
           yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name test --package "$image" --device pixel_7
-          # Without its own video decoder, which can end the whole emulator when a video is opened.
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -feature -HardwareDecoder > emulator.log 2>&1 &
+            -gpu swiftshader_indirect > emulator.log 2>&1 &
           emulator=$!
           for _ in $(seq 150); do
             if ! kill -0 "$emulator"; then break; fi
