@@ -2,6 +2,7 @@
   import { LOG_STATUSES, type LogStatus } from '@logbook/shared'
   import Minus from '@lucide/svelte/icons/minus'
   import Plus from '@lucide/svelte/icons/plus'
+  import { localTime, timeOf } from '../lib/day.ts'
   import { t } from '../lib/i18n.svelte.ts'
   import { today } from '../lib/ui.svelte.ts'
   import type { ClimbItem, LogItem } from '../lib/view.ts'
@@ -23,10 +24,14 @@
   // svelte-ignore state_referenced_locally
   const start = log
   // svelte-ignore state_referenced_locally
+  const startTime = start ? timeOf(start) : null
+  const shownTime = startTime === null ? '' : localTime(startTime)
+  // svelte-ignore state_referenced_locally
   let form = $state({
     status: start?.status ?? status,
     attempts: start ? (start.attempts ?? 1) : status === 'redpoint' && !climb.mine ? 2 : 1,
     date: start?.date ?? today(),
+    time: shownTime,
     notes: start?.notes ?? '',
   })
   let deleting = $state(false)
@@ -35,7 +40,9 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault()
     const attempts = form.status === 'flash' ? 1 : counted ? form.attempts : null
-    const data = { ...form, attempts, climbId: climb.id }
+    const moved = start && (form.time !== shownTime || form.date !== start.date)
+    const time = moved ? form.time || null : start?.time
+    const data = { ...form, time, attempts, climbId: climb.id }
     if (start) await save('log', data, start.id)
     else await logClimb(climb, data)
     onclose()
@@ -79,10 +86,18 @@
         </div>
       </div>
     {/if}
-    <label class="field">
-      <span>{t('date')}</span>
-      <input class="input mono" type="date" required bind:value={form.date} />
-    </label>
+    <div class={{ pair: start }}>
+      <label class="field">
+        <span>{t('date')}</span>
+        <input class="input mono" type="date" required bind:value={form.date} />
+      </label>
+      {#if start}
+        <label class="field">
+          <span>{t('time')}</span>
+          <input class="input mono" type="time" bind:value={form.time} />
+        </label>
+      {/if}
+    </div>
     <label class="field">
       <span>{t('notes')}</span>
       <textarea class="input" maxlength="10000" bind:value={form.notes}></textarea>

@@ -6,6 +6,7 @@
   import { exportBackup, importBackup } from '../lib/backup.ts'
   import { LANGUAGES, i18n, t, tn } from '../lib/i18n.svelte.ts'
   import { saveFile } from '../lib/platform.ts'
+  import { recorder } from '../lib/recorder.svelte.ts'
   import { go } from '../lib/router.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
@@ -30,6 +31,9 @@
       busy = false
     }
   }
+
+  /** A running trace ends with the logout, so it counts as not sent yet. */
+  const unsent = $derived(store.pending + (recorder.since ? 1 : 0))
 
   const backUp = () =>
     attempt(async () => saveFile(`climbing-logbook-${today()}.zip`, await exportBackup()), t('exportFailed'))
@@ -137,10 +141,11 @@
 {#if loggingOut}
   <Confirm
     title={t('logout')}
-    text={store.pending ? `${tn('logoutPending', store.pending)} ${t('logoutText')}` : t('logoutText')}
+    text={unsent ? `${tn('logoutPending', unsent)} ${t('logoutText')}` : t('logoutText')}
     action={t('logout')}
     onclose={() => (loggingOut = false)}
     onconfirm={async () => {
+      if (await recorder.finish()) await syncNow()
       await disconnect()
       go('/', { replace: true })
     }}

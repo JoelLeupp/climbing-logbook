@@ -2,6 +2,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import Download from '@lucide/svelte/icons/download'
+  import Play from '@lucide/svelte/icons/play'
   import Share2 from '@lucide/svelte/icons/share-2'
   import AchievementRow from '../components/AchievementRow.svelte'
   import MediaFile from '../components/MediaFile.svelte'
@@ -142,6 +143,7 @@
         <button type="button" class="button primary" disabled={!file} onclick={share}>
           {#if sharing}<Share2 size={18} />{t('shareImage')}{:else}<Download size={18} />{t('saveImage')}{/if}
         </button>
+        <a class="button" href="#/replay/{year}"><Play size={18} />{t('replayYear')}</a>
       </div>
       <div class="stack">
         {#if review.photos.length}

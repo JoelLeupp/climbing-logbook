@@ -12,6 +12,7 @@ import {
   type LogStatus,
   type Photo,
   type Sector,
+  type Trace,
 } from '@logbook/shared'
 
 type Base = Pick<Entity, 'id' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt'>
@@ -19,6 +20,7 @@ export type CheerItem = Cheer & Base
 export type LogItem = Log & Base & { cheers: CheerItem[] }
 export type CommentItem = Comment & Base
 export type PhotoItem = Photo & Base
+export type TraceItem = Trace & Base
 export type AreaItem = Area & Base & { sectors: SectorItem[]; climbs: ClimbItem[] }
 export type SectorItem = Sector & Base & { area: AreaItem; climbs: ClimbItem[] }
 export type ClimbItem = Climb &
@@ -39,6 +41,8 @@ export interface View {
   climb: Map<string, ClimbItem>
   climbs: ClimbItem[]
   photos: Map<string, PhotoItem[]>
+  /** The person's own, newest first. */
+  traces: TraceItem[]
   tags: string[]
 }
 
@@ -113,6 +117,9 @@ export function buildView(entities: Entity[], userId: string): View {
     climb,
     climbs,
     photos,
+    traces: pick('trace')
+      .filter((trace) => trace.createdBy === userId && trace.points.length > 1)
+      .sort((a, b) => b.startedAt - a.startedAt),
     tags: [...new Set(climbs.flatMap((item) => item.tags))].sort(),
   }
 }

@@ -26,7 +26,7 @@ because a crag is exactly where there is no signal.
 ## Data
 
 Everything is an entity with an id made on the device, a type and its data: `area`, `sector`, `climb`,
-`log`, `comment`, `cheer` or `photo`. The Zod schemas in [`shared/model.ts`](../shared/model.ts) define the data and
+`log`, `comment`, `cheer`, `photo` or `trace`. The Zod schemas in [`shared/model.ts`](../shared/model.ts) define the data and
 are checked on both sides.
 
 Deleting sets a flag. Records below a deleted one are not touched, they only stop being shown. So undoing
@@ -39,6 +39,22 @@ in the sector" is open again when somebody adds a climb there.
 
 A server refuses a whole sync that contains a record type it does not know. After adding a type, update the
 server before the apps.
+
+## Traces and the animated year
+
+- [`recorder.svelte.ts`](../app/src/lib/recorder.svelte.ts) records. Its state and positions are in IndexedDB,
+  so a trace goes on after a restart. When it ends, [`trace.ts`](../app/src/lib/trace.ts) turns the positions
+  into one record: GPS noise goes, and what is left stays right in place and in time.
+- On Android a service with a notification writes the positions to a file, because the app itself sleeps when
+  the screen is off. The app collects them when it is open. We use `@capgo/background-geolocation` for that.
+  A browser can only record while the page is open.
+- A trace is private. The server gives it to nobody but its owner, keeps no older versions, and empties it
+  when it is deleted.
+- The time of a climb is the moment it was logged, unless the person corrected it (`timeOf` in
+  [`day.ts`](../app/src/lib/day.ts)). An entry added on a later day has no time.
+- [`journey.ts`](../app/src/lib/journey.ts) works out the animated year from the log entries, so it also plays
+  years without any trace. Everything on the screen follows from one point in time, which is why it can be
+  dragged back and forth. The map only loads tiles where it stops, to be fair to the free map servers.
 
 ## Sync
 
