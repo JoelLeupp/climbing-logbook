@@ -14,22 +14,36 @@ export interface LocalFile {
   uploaded: 0 | 1
 }
 
+/** One position of the trace that is being recorded. */
+export interface RecordedPoint {
+  /** Milliseconds since 1970. As the key, it drops positions that arrive twice. */
+  time: number
+  lat: number
+  lng: number
+  accuracy: number
+}
+
 interface Meta {
   localUserId: string
   /** Chosen "only on this device" on the welcome screen. */
   localOnly: boolean
   session: Session & { server: string; expired?: boolean }
   cursor: number
+  /** When the running trace was started. */
+  tracingSince: number | null
 }
 
 class LogbookDb extends Dexie {
   entities!: Table<LocalEntity, string>
   files!: Table<LocalFile, string>
+  /** Only of the running trace. Finishing it turns them into one record. */
+  points!: Table<RecordedPoint, number>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor() {
     super('climbing-logbook')
     this.version(1).stores({ entities: 'id, dirty', files: 'id, uploaded', meta: 'key' })
+    this.version(2).stores({ points: 'time' })
   }
 
   async getMeta<K extends keyof Meta>(key: K): Promise<Meta[K] | undefined> {

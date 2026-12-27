@@ -61,6 +61,8 @@ export const logSchema = z.strictObject({
   status: z.enum(LOG_STATUSES),
   attempts: z.number().int().min(1).max(9999).nullable(),
   date: day,
+  /** Local time as HH:MM, only when the person corrected it. Null means not known. See `timeOf` in the app. */
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   notes: text,
 })
 
@@ -89,6 +91,18 @@ export const photoSchema = z.strictObject({
   caption: z.string().max(200),
 })
 
+export const TRACE_MAX_POINTS = 2000
+
+/** Where a person was from the start to the end of a recording. Only its owner ever sees it. */
+export const traceSchema = z
+  .strictObject({
+    startedAt: z.number().int().positive(),
+    endedAt: z.number().int().positive(),
+    /** Latitude, longitude and seconds since the start, in the order of time. */
+    points: z.array(z.tuple([latitude, longitude, z.number().int().min(0)])).max(TRACE_MAX_POINTS),
+  })
+  .refine((trace) => trace.endedAt >= trace.startedAt, 'a trace ends after it starts')
+
 export const schemas = {
   area: areaSchema,
   sector: sectorSchema,
@@ -97,6 +111,7 @@ export const schemas = {
   comment: commentSchema,
   cheer: cheerSchema,
   photo: photoSchema,
+  trace: traceSchema,
 }
 
 export type Area = z.infer<typeof areaSchema>
@@ -106,6 +121,7 @@ export type Log = z.infer<typeof logSchema>
 export type Comment = z.infer<typeof commentSchema>
 export type Cheer = z.infer<typeof cheerSchema>
 export type Photo = z.infer<typeof photoSchema>
+export type Trace = z.infer<typeof traceSchema>
 export type LogStatus = Log['status']
 
 export interface DataByType {
@@ -116,16 +132,19 @@ export interface DataByType {
   comment: Comment
   cheer: Cheer
   photo: Photo
+  trace: Trace
 }
 export type EntityType = keyof DataByType
 export const ENTITY_TYPES = Object.keys(schemas) as EntityType[]
+/** Only the person who created one of these may change it. */
+export const PERSONAL_TYPES: EntityType[] = ['log', 'comment', 'cheer', 'trace']
 
 /** Everything the app stores is one of these, on the device and on the server. */
 export interface Entity<T extends EntityType = EntityType> {
   id: string
   type: T
   data: DataByType[T]
-  /** Who created it. Logs, comments and cheers can only be changed by this person. */
+  /** Who created it. Records of the `PERSONAL_TYPES` can only be changed by this person. */
   createdBy: string
   updatedBy: string
   createdAt: number

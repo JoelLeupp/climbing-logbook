@@ -1,4 +1,5 @@
 import {
+  PERSONAL_TYPES,
   PULL_LIMIT,
   schemas,
   type Entity,
@@ -6,6 +7,7 @@ import {
   type RejectReason,
   type SyncRequest,
   type SyncResponse,
+  type Trace,
 } from '@logbook/shared'
 import type { User } from './accounts.ts'
 import { transaction, type Db } from './db.ts'
@@ -51,17 +53,20 @@ export function createSync(db: Db, onPhotoDeleted: (id: string) => void) {
   const remember = db.prepare(`
     INSERT INTO history (entity_id, group_id, type, data, deleted, user_id, edited_at, received_at, applied)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-  const changedSince = db.prepare('SELECT * FROM entities WHERE group_id = ? AND seq > ? ORDER BY seq LIMIT ?')
+  const changedSince = db.prepare(`
+    SELECT * FROM entities
+    WHERE group_id = ? AND seq > ? AND (type <> 'trace' OR created_by = ?)
+    ORDER BY seq LIMIT ?`)
 
   const find = (id: string) => findById.get(id) as unknown as Row | undefined
 
   /**
-   * Areas, sectors and climbs belong to the whole group. Logs, comments and cheers belong to their
-   * author. A photo follows whatever it is attached to.
+   * Areas, sectors and climbs belong to the whole group. Logs, comments, cheers and traces belong
+   * to their author. A photo follows whatever it is attached to.
    */
   function mayWrite(user: User, type: Entity['type'], data: Entity['data'], existing: Row | undefined): boolean {
     if (existing && existing.group_id !== user.groupId) return false
-    if (type === 'log' || type === 'comment' || type === 'cheer') return !existing || existing.created_by === user.id
+    if (PERSONAL_TYPES.includes(type)) return !existing || existing.created_by === user.id
     if (type === 'photo') {
       const parents = [data as Photo, ...(existing ? [JSON.parse(existing.data) as Photo] : [])]
       return parents.every(({ parentType, parentId }) => {
@@ -83,14 +88,16 @@ export function createSync(db: Db, onPhotoDeleted: (id: string) => void) {
     const now = Date.now()
     // A device with a clock in the future must not win every later conflict.
     const updatedAt = Math.min(change.updatedAt, now)
-    const data = JSON.stringify(parsed.data)
+    const isTrace = change.type === 'trace'
+    // Where somebody was is really gone once they delete it, here and in the history below.
+    const data = JSON.stringify(isTrace && change.deleted ? { ...(parsed.data as Trace), points: [] } : parsed.data)
     const deleted = change.deleted ? 1 : 0
     // The device resends a change when it never saw the answer.
     if (existing && existing.updated_at === updatedAt && existing.data === data && existing.deleted === deleted) {
       return 'ok'
     }
     const wins = !existing || updatedAt >= existing.updated_at
-    remember.run(change.id, user.groupId, change.type, data, deleted, user.id, updatedAt, now, wins ? 1 : 0)
+    if (!isTrace) remember.run(change.id, user.groupId, change.type, data, deleted, user.id, updatedAt, now, wins ? 1 : 0)
     if (!wins) return 'outdated'
 
     upsert.run({
@@ -123,9 +130,11 @@ export function createSync(db: Db, onPhotoDeleted: (id: string) => void) {
           if (result !== 'outdated') rejected.push({ id: change.id, reason: result })
           // The device may already be past this record's seq, so send the valid version again.
           const current = find(change.id)
-          if (current && current.group_id === user.groupId) corrections.push(toEntity(current))
+          if (!current || current.group_id !== user.groupId) continue
+          if (current.type === 'trace' && current.created_by !== user.id) continue
+          corrections.push(toEntity(current))
         }
-        return changedSince.all(user.groupId, request.cursor, PULL_LIMIT) as unknown as Row[]
+        return changedSince.all(user.groupId, request.cursor, user.id, PULL_LIMIT) as unknown as Row[]
       })
       deletedPhotos.forEach(onPhotoDeleted)
 

@@ -2,6 +2,7 @@
  * Installs the debug APK on a connected device or emulator and logs a climb in it. Then installs the APK
  * we publish over it, like an update on a phone, and checks that the climb is still there.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { _android as android, expect } from '@playwright/test'
 
@@ -102,6 +103,36 @@ try {
   await tapOutside(/resource-id="[^"]*done_button"/)
   await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
   await shot('camera-photo')
+
+  // A trace has to go on while the app is in the background and the screen is off.
+  const walkTo = (step: number) =>
+    execFileSync(`${process.env.ANDROID_HOME}/platform-tools/adb`, ['emu', 'geo', 'fix', '9.4418', String(46.5272 + step * 0.0005)])
+  const walk = async (from: number, to: number) => {
+    for (let step = from; step <= to; step++) {
+      walkTo(step)
+      await new Promise((resolve) => setTimeout(resolve, 4000))
+    }
+  }
+  await shell(`pm grant ${pkg} android.permission.POST_NOTIFICATIONS`)
+  await page.goto('http://localhost/#/trace')
+  await page.getByRole('button', { name: 'Start trace' }).click()
+  await expect(page.getByRole('button', { name: 'Stop trace' })).toBeVisible()
+  await walk(0, 3)
+  await shell('input keyevent HOME')
+  await shell('input keyevent SLEEP')
+  await walk(4, 14)
+  expect(await shell('dumpsys notification --noredact')).toContain('Trace is running')
+  await shell('input keyevent WAKEUP')
+  await shell('wm dismiss-keyguard')
+  await start()
+  await page.getByRole('button', { name: 'Stop trace' }).click()
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
+  await shot('trace')
+  const walked = await page.locator('.panel').innerText()
+  console.log('Trace:', walked)
+  // 14 steps of 55 m, most of them with the screen off.
+  expect(Number(/(\d+) m,/.exec(walked)?.[1])).toBeGreaterThan(550)
+  expect(await shell('dumpsys notification --noredact')).not.toContain('Trace is running')
 
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')

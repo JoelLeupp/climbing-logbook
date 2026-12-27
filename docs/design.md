@@ -46,6 +46,8 @@ There is one breakpoint, 860 px.
 - Being offline is normal, not an error. The app says how many changes are waiting and nothing else changes.
 - A control a person may not use is not shown, instead of being greyed out.
 - Every map function has a way without the map: list, place search, coordinates.
+- Nothing plays by itself for people who asked their device for less motion, and every film can be stopped and
+  dragged.
 - Error messages say what happened and what to do.
 - Texts are in [`app/src/lib/messages`](../app/src/lib/messages). German uses "ss" instead of "ß",
   "Route" and never "Tour", "Ascent" and never "Begehung", and "Kletterstatistik" for the statistics page.

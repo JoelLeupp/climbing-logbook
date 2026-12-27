@@ -59,6 +59,7 @@ const change = (type: string, data: unknown, extra: object = {}) => ({
   deleted: false,
   ...extra,
 })
+const trace = (points = [[46.5, 9.4, 0], [46.51, 9.41, 600]]) => ({ startedAt: 1000, endedAt: 900_000, points })
 const flash = (climbId = randomUUID()) => ({ climbId, status: 'flash', attempts: 1, date: '2026-08-01', notes: '' })
 
 describe('accounts', () => {
@@ -240,6 +241,28 @@ describe('sync', () => {
     const result = await sync(joel, [change('climb', { ...climb, bolts: 9 })])
     expect(result.rejected).toEqual([])
     expect(result.entities[0]?.data).toEqual(climb)
+  })
+
+  it('shows a trace to nobody but its owner, not even in answer to a refused change', async () => {
+    const joel = await register('joel')
+    const marie = await register('marie', joel.group.inviteCode)
+    const walk = change('trace', trace())
+    await sync(joel, [walk])
+    expect((await sync(joel)).entities).toMatchObject([{ id: walk.id, data: trace() }])
+    expect((await sync(marie)).entities).toEqual([])
+    const answer = await sync(marie, [{ ...walk, updatedAt: 2000 }])
+    expect(answer).toMatchObject({ rejected: [{ id: walk.id, reason: 'forbidden' }], entities: [] })
+  })
+
+  it('forgets the positions of a deleted trace, and takes them back after an undo', async () => {
+    const joel = await register('joel')
+    const walk = change('trace', trace())
+    await sync(joel, [walk])
+    const deleted = await sync(joel, [{ ...walk, deleted: true, updatedAt: 2000 }])
+    expect(deleted.entities).toMatchObject([{ deleted: true, data: { points: [] } }])
+    expect(db.prepare("SELECT data FROM history WHERE type = 'trace'").all()).toEqual([])
+    const undone = await sync(joel, [{ ...walk, updatedAt: 3000 }], deleted.cursor)
+    expect(undone.entities).toMatchObject([{ deleted: false, data: trace() }])
   })
 
   it('pages through large logbooks', async () => {

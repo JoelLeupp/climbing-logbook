@@ -1,5 +1,6 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus'
+  import Route from '@lucide/svelte/icons/route'
   import { onMount } from 'svelte'
   import AreaForm from '../components/AreaForm.svelte'
   import ClimbList from '../components/ClimbList.svelte'
@@ -7,8 +8,9 @@
   import SearchBox from '../components/SearchBox.svelte'
   import Segmented from '../components/Segmented.svelte'
   import SyncBadge from '../components/SyncBadge.svelte'
-  import { countClimbs, formatDistance, t, tn } from '../lib/i18n.svelte.ts'
+  import { countClimbs, formatDistance, formatDuration, t, tn } from '../lib/i18n.svelte.ts'
   import { knownPosition } from '../lib/platform.ts'
+  import { now, recorder, startTrace } from '../lib/recorder.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
   import { distance, search, type AreaItem, type ClimbItem, type Place, type SectorItem } from '../lib/view.ts'
@@ -90,6 +92,12 @@
 {/snippet}
 
 {#snippet nearby()}
+  {#if recorder.since}
+    <a class="note near running" href="#/trace">
+      <span>{t('traceRunning')}</span>
+      <span class="mono small">{formatDuration(now.time - recorder.since)}</span>
+    </a>
+  {/if}
   {#if near}
     <a class="note near" href="#/area/{near.area.id}">
       <span>{t('nearArea', { name: near.area.name })}</span>
@@ -106,6 +114,10 @@
         <Plus size={18} />{t('createHere')}
       </button>
       <button type="button" class="button" onclick={() => (picked = null)}>{t('cancel')}</button>
+    </div>
+  {:else if !viewport.wide && !recorder.since}
+    <div class="picked">
+      <button type="button" class="button" onclick={startTrace}><Route size={18} />{t('startTrace')}</button>
     </div>
   {/if}
 {/snippet}
@@ -241,6 +253,10 @@
     font-weight: 550;
     color: var(--moss-dark);
     text-decoration: none;
+  }
+  .running {
+    background: var(--clay-tint);
+    color: var(--clay);
   }
   .empty {
     gap: 8px;
