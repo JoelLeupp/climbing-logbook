@@ -17,7 +17,19 @@ mkdirSync(out, { recursive: true })
 const [device] = await android.devices()
 if (!device) throw new Error('No Android device connected')
 device.setDefaultTimeout(60_000)
-const shell = async (command: string) => (await device.shell(command)).toString()
+/** FAIL means that adb lost the device for a moment and refused to pass the command on, so it never ran. */
+async function shell(command: string): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return (await device!.shell(command)).toString()
+    } catch (error) {
+      if (attempt === 4 || !String(error).includes('FAIL')) throw error
+      const state = execFileSync(`${process.env.ANDROID_HOME}/platform-tools/adb`, ['devices', '-l'])
+      console.log(`adb refused "${command}", attempt ${attempt}. ${state}`)
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+    }
+  }
+}
 const install = async (apk: string) => {
   await device.installApk(readFileSync(apk))
   console.log(apk, await shell(`dumpsys package ${pkg} | grep -E 'versionName|versionCode'`))
