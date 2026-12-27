@@ -37,7 +37,10 @@ const JSON_LIMIT = 8 * 1024 * 1024
 export function createApp({ db, dataDir, appDir, inviteOnly = false }: Config) {
   const accounts = createAccounts(db, { inviteOnly })
   const mediaPath = (id: string) => join(dataDir, 'media', id)
-  const { sync, findPhoto } = createSync(db, (id) => void rm(mediaPath(id), { force: true }))
+  const posterPath = (id: string) => `${mediaPath(id)}.poster`
+  const { sync, findPhoto } = createSync(db, (id) => {
+    for (const path of [mediaPath(id), posterPath(id)]) void rm(path, { force: true })
+  })
 
   async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
     const result = schema.safeParse(await c.req.json().catch(() => undefined))
@@ -82,13 +85,13 @@ export function createApp({ db, dataDir, appDir, inviteOnly = false }: Config) {
     return c.json({ ...result, group: accounts.getGroup(user.groupId) } satisfies SyncResponse)
   })
 
-  api.put('/media/:id', async (c) => {
+  async function receive(c: Context<Env>, id: string, pathOf: (id: string) => string) {
     const user = c.get('user')
-    const photo = findPhoto(user, c.req.param('id'))
+    const photo = findPhoto(user, id)
     if (!photo || photo.createdBy !== user.id) throw new ApiError(404, 'not_found')
     if (!c.req.raw.body) throw new ApiError(400, 'invalid_request')
 
-    const partial = `${mediaPath(photo.id)}.${randomUUID()}.part`
+    const partial = `${pathOf(photo.id)}.${randomUUID()}.part`
     let size = 0
     try {
       await pipeline(
@@ -102,24 +105,30 @@ export function createApp({ db, dataDir, appDir, inviteOnly = false }: Config) {
         },
         createWriteStream(partial),
       )
-      await rename(partial, mediaPath(photo.id))
+      await rename(partial, pathOf(photo.id))
     } catch (error) {
       await rm(partial, { force: true })
       throw error
     }
     return c.body(null, 204)
-  })
+  }
 
-  api.get('/media/:id', async (c) => {
-    const photo = findPhoto(c.get('user'), c.req.param('id'))
-    const file = photo && (await stat(mediaPath(photo.id)).catch(() => undefined))
+  async function send(c: Context<Env>, id: string, pathOf: (id: string) => string, mime?: string) {
+    const photo = findPhoto(c.get('user'), id)
+    const file = photo && (await stat(pathOf(photo.id)).catch(() => undefined))
     if (!photo || !file) throw new ApiError(404, 'not_found')
-    return c.body(Readable.toWeb(createReadStream(mediaPath(photo.id))) as ReadableStream, 200, {
-      'Content-Type': photo.data.mime,
+    return c.body(Readable.toWeb(createReadStream(pathOf(photo.id))) as ReadableStream, 200, {
+      'Content-Type': mime ?? photo.data.mime,
       'Content-Length': String(file.size),
       'Cache-Control': 'private, no-store',
     })
-  })
+  }
+
+  // A video has a small picture beside it, so nobody downloads the video only to look at a page.
+  api.put('/media/:id', (c) => receive(c, c.req.param('id'), mediaPath))
+  api.put('/media/:id/poster', (c) => receive(c, c.req.param('id'), posterPath))
+  api.get('/media/:id', (c) => send(c, c.req.param('id'), mediaPath))
+  api.get('/media/:id/poster', (c) => send(c, c.req.param('id'), posterPath, 'image/jpeg'))
 
   const app = new Hono()
   app.use(
@@ -133,6 +142,8 @@ export function createApp({ db, dataDir, appDir, inviteOnly = false }: Config) {
         imgSrc: ["'self'", 'blob:', 'data:', 'https:'],
         connectSrc: ["'self'", 'blob:', 'https:'],
         mediaSrc: ["'self'", 'blob:'],
+        // Converting some videos needs a worker that the library makes itself.
+        workerSrc: ["'self'", 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],

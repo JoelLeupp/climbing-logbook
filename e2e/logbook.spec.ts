@@ -1,3 +1,5 @@
+import { readFileSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
 
 const pixel = Buffer.from(
@@ -78,6 +80,9 @@ async function addClimb(page: Page, sector: string, name: string, grade: string)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
+
+/** 8 seconds held upright, the way phones write them: full HD on its side with a note to turn it, and with sound. */
+const film = fileURLToPath(new URL('files/phone.mp4', import.meta.url))
 
 /** Waits until the server has every change and photo. "Synced" also shows in the moment before a sync starts. */
 async function allSent(page: Page) {
@@ -263,8 +268,9 @@ test('a phone offers its camera, a computer does not', async ({ page, isMobile }
   await addArea(page, 'Magic Wood')
   const take = page.getByRole('button', { name: 'Take photo' })
   if (!isMobile) {
-    await expect(page.getByRole('button', { name: 'Add photos' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add photos or videos' })).toBeVisible()
     await expect(take).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Record video' })).toBeHidden()
     return
   }
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), take.click()])
@@ -272,6 +278,13 @@ test('a phone offers its camera, a computer does not', async ({ page, isMobile }
   await chooser.setFiles({ name: 'camera.png', mimeType: 'image/png', buffer: pixel })
   await expect(page.locator('.item img')).toBeVisible()
   await expect(take).toBeVisible()
+
+  const record = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Record video' }).click()
+  const videoCamera = (await record).element()
+  expect([await videoCamera.getAttribute('accept'), await videoCamera.getAttribute('capture')]).toEqual(['video/*', 'environment'])
+  await (await record).setFiles(film)
+  await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 30_000 })
 })
 
 test('photos reach the friend', async ({ page, friend }) => {
@@ -287,6 +300,56 @@ test('photos reach the friend', async ({ page, friend }) => {
   await showList(friend)
   await friend.getByRole('link', { name: /Céüse/ }).click()
   await expect(friend.getByRole('img', { name: 'Evening light' })).toBeVisible()
+})
+
+test('videos get smaller, and only their picture reaches the friend until it is opened', async ({ page, friend }) => {
+  const downloads: string[] = []
+  friend.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().includes('/api/media/')) downloads.push(request.url())
+  })
+  await register(page, 'Joel')
+  await addArea(page, 'Céüse')
+  await addClimb(page, 'Berger', 'Fissure', '6a+')
+  const climb = new URL(page.url()).hash
+  await page.locator('input[type=file][multiple]').setInputFiles(film)
+  await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 30_000 })
+  const link = await inviteLink(page)
+
+  await register(friend, 'Marie', link)
+  await friend.goto(`/${climb}`)
+  await expect(friend.getByRole('img', { name: 'Video' })).toBeVisible()
+  expect(downloads).toHaveLength(1)
+  expect(downloads[0]).toMatch(/\/poster$/)
+
+  await friend.getByRole('button', { name: 'Open video' }).click()
+  const video = friend.getByRole('dialog', { name: 'Video' }).locator('video')
+  await expect(video).toBeVisible()
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([720, 1280])
+  expect(downloads).toHaveLength(2)
+  const stored = await video.evaluate(async (v: HTMLVideoElement) => {
+    const blob = await (await fetch(v.src)).blob()
+    const text = await blob.text()
+    return { size: blob.size, place: text.includes('+46.5'), sound: text.includes('mp4a') }
+  })
+  expect(stored.size).toBeLessThan(statSync(film).size)
+  // The place where it was filmed stays on the phone, the sound does not.
+  expect(readFileSync(film, 'latin1').includes('+46.5')).toBe(true)
+  expect(stored).toMatchObject({ place: false, sound: true })
+  await video.evaluate((v: HTMLVideoElement) => v.play())
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3)
+})
+
+test('a video that cannot be read says so, and a cancelled one adds nothing', async ({ page }) => {
+  await startAlone(page)
+  await addArea(page, 'Magic Wood')
+  const input = page.locator('input[type=file][multiple]')
+  await input.setInputFiles({ name: 'old.avi', mimeType: 'video/x-msvideo', buffer: Buffer.from('nothing') })
+  await expect(page.getByRole('status')).toContainText('This format is not supported')
+
+  await input.setInputFiles(film)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await expect(page.locator('.item')).toHaveCount(0)
 })
 
 test('entries made without an account move into the group', async ({ page, friend }) => {
@@ -307,6 +370,8 @@ test('a backup restores everything on another device, once', async ({ page, frie
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
   await page.locator('input[type=file][multiple]').setInputFiles({ name: 'crag.png', mimeType: 'image/png', buffer: pixel })
   await expect(page.locator('.item img')).toBeVisible()
+  await page.locator('input[type=file][multiple]').setInputFiles(film)
+  await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 30_000 })
   await page.goto('/#/settings')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -317,12 +382,16 @@ test('a backup restores everything on another device, once', async ({ page, frie
   await startAlone(friend)
   await friend.goto('/#/settings')
   await friend.locator('input[type=file]').setInputFiles({ name: 'b.zip', mimeType: 'application/zip', buffer: await readAll(file) })
-  await expect(friend.getByRole('status')).toContainText('5 entries added')
+  await expect(friend.getByRole('status')).toContainText('6 entries added')
   await friend.locator('input[type=file]').setInputFiles({ name: 'b.zip', mimeType: 'application/zip', buffer: await readAll(file) })
   await expect(friend.getByRole('status')).toContainText('0 entries added')
   await friend.goto('/#/logbook')
   await friend.getByRole('link', { name: /Moss Roof/ }).first().click()
-  await expect(friend.locator('.item img')).toBeVisible()
+  await expect(friend.locator('.item img')).toHaveCount(2)
+  await friend.getByRole('button', { name: 'Open video' }).click()
+  await expect
+    .poll(() => friend.locator('dialog video').evaluate((v: HTMLVideoElement) => v.videoHeight))
+    .toBe(1280)
 })
 
 test('deleting an area can be undone', async ({ page }) => {

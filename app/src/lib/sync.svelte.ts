@@ -6,7 +6,7 @@ import {
   type SyncRequest,
   type SyncResponse,
 } from '@logbook/shared'
-import { db, type LocalEntity } from './db.ts'
+import { db, deleteFiles, recordOf, type LocalEntity } from './db.ts'
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'expired' | 'error'
 
@@ -105,11 +105,11 @@ export function scheduleSync(delay = 400) {
 }
 
 /** Browsers offer locks only on https and localhost. Elsewhere, one sync at a time per tab. */
-let last: Promise<unknown> = Promise.resolve()
-function exclusive(work: () => Promise<void>): Promise<void> {
-  if (navigator.locks) return navigator.locks.request('logbook-sync', work)
-  const next = last.then(work)
-  last = next.catch(() => {})
+const last = new Map<string, Promise<unknown>>()
+function exclusive(name: string, work: () => Promise<void>): Promise<void> {
+  if (navigator.locks) return navigator.locks.request(name, work)
+  const next = Promise.resolve(last.get(name)).then(work)
+  last.set(name, next.catch(() => {}))
   return next
 }
 
@@ -121,13 +121,14 @@ export async function syncNow() {
     return
   }
   try {
-    await exclusive(async () => {
+    await exclusive('logbook-sync', async () => {
       syncStatus.state = 'syncing'
       while (await exchange(account.server, account.token)) {
         /* until nothing is left on either side */
       }
-      await uploadFiles(account.server, account.token)
     })
+    // On its own, so a long video does not hold back the next ascent.
+    await exclusive('logbook-upload', () => uploadFiles(account.server, account.token))
     syncStatus.state = 'idle'
     syncStatus.lastSync = Date.now()
   } catch (error) {
@@ -191,14 +192,16 @@ export async function applyResponse(sent: LocalEntity[], result: Pick<SyncRespon
     const local = await db.entities.get(entity.id)
     if (local?.dirty) continue
     await db.entities.put({ ...entity, dirty: 0 })
-    if (entity.type === 'photo' && entity.deleted) await db.files.delete(entity.id)
+    if (entity.type === 'photo' && entity.deleted) await deleteFiles(entity.id)
   }
 }
 
 async function uploadFiles(server: string, token: string) {
   const ids = await db.files.where('uploaded').equals(0).primaryKeys()
+  // Posters first: friends should see that there is a video while it is still on its way.
+  ids.sort((a, b) => Number(b !== recordOf(b)) - Number(a !== recordOf(a)))
   for (const id of ids) {
-    const [file, photo] = await Promise.all([db.files.get(id), db.entities.get(id)])
+    const [file, photo] = await Promise.all([db.files.get(id), db.entities.get(recordOf(id))])
     // No record yet means it is just being added.
     if (!file || !photo || photo.dirty || photo.deleted) continue
     try {
@@ -212,16 +215,39 @@ async function uploadFiles(server: string, token: string) {
   }
 }
 
+/** The file if it is on this device. */
+export const localFile = async (id: string) => (await db.files.get(id))?.blob
+
 /** The file of a photo or video, from this device or else from the server. */
-export async function loadFile(id: string): Promise<Blob> {
-  const local = await db.files.get(id)
-  if (local) return local.blob
+export async function loadFile(
+  id: string,
+  { signal, onprogress }: { signal?: AbortSignal; onprogress?: (progress: number) => void } = {},
+): Promise<Blob> {
+  const local = await localFile(id)
+  if (local) return local
   const account = await db.getMeta('session')
   if (!account) throw new ServerError('not_found')
-  const response = await request(account.server, `/media/${id}`, {}, account.token)
-  const blob = await response.blob()
-  await db.files.put({ id, blob, uploaded: 1 })
+  const response = await request(account.server, `/media/${id}`, { signal }, account.token)
+  const blob = await readBody(response, onprogress)
+  // A full device can still show it once.
+  await db.files.put({ id, blob, uploaded: 1 }).catch(console.warn)
   return blob
+}
+
+async function readBody(response: Response, onprogress?: (progress: number) => void): Promise<Blob> {
+  const total = Number(response.headers.get('Content-Length'))
+  if (!onprogress || !total || !response.body) return response.blob()
+  let received = 0
+  const counted = response.body.pipeThrough(
+    new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+      transform(chunk, controller) {
+        received += chunk.length
+        onprogress(received / total)
+        controller.enqueue(chunk)
+      },
+    }),
+  )
+  return new Response(counted, { headers: { 'Content-Type': response.headers.get('Content-Type') ?? '' } }).blob()
 }
 
 export function startSync() {

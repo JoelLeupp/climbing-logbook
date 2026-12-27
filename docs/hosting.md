@@ -14,7 +14,7 @@ version and run the same command again. The database updates itself.
 | `REGISTRATION` | `open`                            | `invite`: after the first account, only people with a code can register |
 | `PORT`         | `8787`                            |                                                              |
 | `HOST`         | `127.0.0.1`, in Docker `0.0.0.0`  | `0.0.0.0` lets other devices connect                         |
-| `DATA_DIR`     | `data`, in Docker `/data`         | Database and photos                                          |
+| `DATA_DIR`     | `data`, in Docker `/data`         | Database, photos, videos                                     |
 
 If the server is reachable from the internet, create your account first and then set
 `REGISTRATION=invite`.
@@ -34,6 +34,12 @@ With nginx, also set `client_max_body_size 200m;` for photos and videos.
 
 In a home network without a certificate, the browser version still works while connected, and the Android
 app works fully.
+
+## Disk space
+
+Videos need by far the most: about 20 MB a minute, so 1000 minutes are 20 GB. A photo needs less than 1 MB. Over plain http,
+browsers cannot make videos smaller and send them as they are, up to 200 MB each. See how much is used with
+`docker compose exec logbook du -sh /data`.
 
 ## Backup
 

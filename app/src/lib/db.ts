@@ -9,6 +9,7 @@ export interface LocalEntity<T extends EntityType = EntityType> extends Entity<T
 }
 
 export interface LocalFile {
+  /** The id of the photo record, or `posterId` of it. The same as its path on the server. */
   id: string
   blob: Blob
   uploaded: 0 | 1
@@ -41,3 +42,11 @@ class LogbookDb extends Dexie {
 }
 
 export const db = new LogbookDb()
+
+/** The small picture that stands for a video until somebody opens it. */
+export const posterId = (id: string) => `${id}/poster`
+
+/** The photo record a file belongs to. */
+export const recordOf = (fileId: string) => fileId.split('/')[0]!
+
+export const deleteFiles = (id: string) => db.files.bulkDelete([id, posterId(id)])

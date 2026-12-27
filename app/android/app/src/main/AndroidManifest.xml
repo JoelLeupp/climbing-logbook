@@ -43,7 +43,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
-    <!-- Lets the app open directions in a map app, and find the camera app. Taking a photo there needs no
+    <!-- Lets the app open directions in a map app, and find the camera app. Taking a photo or video there needs no
          CAMERA permission, and asking for one here would make it needed. -->
     <queries>
         <intent>
@@ -52,6 +52,9 @@
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
         </intent>
     </queries>
 </manifest>

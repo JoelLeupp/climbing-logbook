@@ -103,6 +103,31 @@ try {
   await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
   await shot('camera-photo')
 
+  // The same with a video. It is made smaller by the encoder of the phone.
+  for (const permission of ['CAMERA', 'RECORD_AUDIO'])
+    await shell(`pm grant com.android.camera2 android.permission.${permission}`)
+  await page.getByRole('button', { name: 'Record video' }).click()
+  await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
+  await tapOutside(/resource-id="[^"]*shutter_button"/)
+  await new Promise((resolve) => setTimeout(resolve, 4000))
+  await shot('camera-filming')
+  await tapOutside(/resource-id="[^"]*shutter_button"/)
+  await tapOutside(/resource-id="[^"]*done_button"/)
+  await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('.item img')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Open video' }).click()
+  const video = page.locator('dialog video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 }).toBeGreaterThan(0)
+  console.log(
+    'The video:',
+    await video.evaluate(async (v: HTMLVideoElement) => {
+      const { size, type } = await (await fetch(v.src)).blob()
+      return { size, type, width: v.videoWidth, height: v.videoHeight, seconds: v.duration }
+    }),
+  )
+  await shot('camera-video')
+  await page.getByRole('button', { name: 'Close' }).click()
+
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')
   await page.getByRole('button', { name: 'Map', exact: true }).click()

@@ -38,7 +38,8 @@ The same words are used in the app, the code and the docs.
 - **Logging.** Flash is one tap. Redpoint and attempts ask for the number of attempts. Every entry can be
   undone right away and edited later. Flash is only offered before the first attempt, and logging an
   attempt or ascent takes the climb off the todo list.
-- **Photos and videos** on areas, sectors, climbs and log entries.
+- **Photos and videos** on areas, sectors, climbs and log entries. A phone takes them with its camera, every
+  device can add existing ones. Videos are made smaller first, to about 20 MB a minute.
 - **Comments** on climbs.
 - **Search** by name or grade across the whole logbook, ignoring accents.
 - **Logbook page.** Sends by grade, hardest flash and redpoint, open projects, todo list, diary.
@@ -51,7 +52,7 @@ The same words are used in the app, the code and the docs.
 - **Year in review.** Numbers, hardest sends, favourite area and up to three photos as a picture to share.
 - **Nearby area.** If GPS was allowed before, the start page points to an area within 2 km.
 - **Groups** with invite codes. Several groups can share a server without seeing each other.
-- **Backup** to a zip file with all entries and photos, and back.
+- **Backup** to a zip file with all entries, photos and videos, and back.
 
 ## Who may change what
 

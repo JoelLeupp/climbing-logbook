@@ -64,7 +64,7 @@ npm run build && npm run e2e   # the real app in a browser, desktop and phone si
 | Folder   | What is in it                                              |
 | -------- | ---------------------------------------------------------- |
 | `app`    | The app: Svelte 5, Vite, Leaflet, and the Android project  |
-| `server` | Accounts, sync and photo storage: Hono and SQLite          |
+| `server` | Accounts, sync and media storage: Hono and SQLite          |
 | `shared` | Data model, grades and sync protocol, used by both         |
 | `e2e`    | Browser and Android tests                                  |
 | `docs`   | [Product](docs/product.md), [design](docs/design.md), [architecture](docs/architecture.md), [hosting](docs/hosting.md), [Android](docs/android.md) |
