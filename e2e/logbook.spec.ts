@@ -289,6 +289,7 @@ test('a trace shows where the person was and when they climbed what', async ({ p
   await expect(running).toContainText('220 m')
   await page.getByRole('button', { name: 'Stop trace' }).click()
 
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
   await expect(page.getByText('220 m')).toBeVisible()
   await expect(page.locator('.line.trace')).toHaveAttribute('d', /L/)
   await expect(page.locator('.marker-label')).toHaveText(/^\d\d:\d\d Moss Roof$/)
