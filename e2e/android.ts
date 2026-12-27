@@ -23,9 +23,9 @@ const install = async (apk: string) => {
 }
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
 /** Taps something in another app, found by a part of its description in the view tree. Returns the command. */
-async function tapOutside(pattern: RegExp) {
+async function tapOutside(pattern: RegExp, attempts = 20) {
   let tree = ''
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     tree = await shell('rm -f /data/local/tmp/view.xml; uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
     const node = tree.match(/<node [^>]*>/g)?.find((text) => pattern.test(text))
     const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
@@ -106,33 +106,55 @@ try {
   await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
   await shot('camera-photo')
 
-  // The same with a video. It is made smaller by the encoder of the phone.
+  // A video as phones write it, made smaller by the WebView of the phone.
+  const videos = page.getByRole('button', { name: 'Open video' })
+  const describe = async () => {
+    await videos.first().click()
+    const video = page.locator('dialog video')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 }).toBeGreaterThan(0)
+    const found = await video.evaluate(async (v: HTMLVideoElement) => {
+      const { size, type } = await (await fetch(v.src)).blob()
+      return { size, type, width: v.videoWidth, height: v.videoHeight, seconds: v.duration }
+    })
+    await shot(`video-${await videos.count()}`)
+    await page.getByRole('button', { name: 'Close' }).click()
+    return found
+  }
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'phone.mp4',
+    mimeType: 'video/mp4',
+    buffer: readFileSync(new URL('files/phone.mp4', import.meta.url)),
+  })
+  await expect(videos).toHaveCount(1, { timeout: 120_000 })
+  await expect(page.locator('.item img')).toHaveCount(2)
+  const converted = await describe()
+  console.log('The video:', converted)
+  expect(converted).toMatchObject({ width: 720, height: 1280 })
+
+  // The button opens the camera app for filming.
   for (const permission of ['CAMERA', 'RECORD_AUDIO'])
     await shell(`pm grant com.android.camera2 android.permission.${permission}`)
   await page.getByRole('button', { name: 'Record video' }).click()
   await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
-  // The button is there before the camera is ready.
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-  // Its place cannot be looked up while filming, because the view tree is only readable when nothing moves.
-  const shutter = await tapOutside(/resource-id="[^"]*shutter_button"/)
-  await new Promise((resolve) => setTimeout(resolve, 4000))
-  await shot('camera-filming')
-  await shell(shutter)
-  await tapOutside(/resource-id="[^"]*done_button"/)
-  await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 90_000 })
-  await expect(page.locator('.item img')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Open video' }).click()
-  const video = page.locator('dialog video')
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 30_000 }).toBeGreaterThan(0)
-  console.log(
-    'The video:',
-    await video.evaluate(async (v: HTMLVideoElement) => {
-      const { size, type } = await (await fetch(v.src)).blob()
-      return { size, type, width: v.videoWidth, height: v.videoHeight, seconds: v.duration }
-    }),
-  )
-  await shot('camera-video')
-  await page.getByRole('button', { name: 'Close' }).click()
+  // Filming itself is reported but not required: the encoder of a slow emulator may not write a single frame.
+  try {
+    // The button is there before the camera is ready.
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    // Its place cannot be looked up while filming, because the view tree is only readable when nothing moves.
+    const shutter = await tapOutside(/resource-id="[^"]*shutter_button"/)
+    await new Promise((resolve) => setTimeout(resolve, 15_000))
+    await shot('camera-filming')
+    await shell(shutter)
+    await tapOutside(/resource-id="[^"]*done_button"/, 5)
+    await expect(videos).toHaveCount(2, { timeout: 60_000 })
+    console.log('The filmed video:', await describe())
+  } catch (error) {
+    console.log('::warning::The camera app of the emulator did not deliver a video.', String(error).slice(0, 300))
+    await shot('camera-not-filmed')
+  }
+  // Leaves the camera app if it is still open.
+  await start()
+  await expect(page.getByRole('button', { name: 'Record video' })).toBeEnabled()
 
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')

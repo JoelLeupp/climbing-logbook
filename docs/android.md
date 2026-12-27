@@ -13,7 +13,7 @@ It needs Android 8 or newer.
 Install a newer APK over the old one. Your climbs stay on the phone. Going back to an older APK only works
 by uninstalling, so save a backup in the app first.
 
-CI installs each APK in an emulator, logs a climb, takes a photo and a video with the camera app, restarts the app without a connection, updates it and
+CI installs each APK in an emulator, logs a climb, takes a photo with the camera app, adds a video, restarts the app without a connection, updates it and
 checks that everything is still there.
 
 ## Publish a release

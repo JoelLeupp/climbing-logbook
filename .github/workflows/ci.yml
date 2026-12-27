@@ -109,7 +109,7 @@ jobs:
           cat emulator.log
           exit 1
       - name: Try the APK in it
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: node e2e/android.ts "$RUNNER_TEMP/debug.apk" climbing-logbook.apk
       - uses: actions/upload-artifact@v7
         if: always()
