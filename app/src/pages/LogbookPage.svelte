@@ -12,6 +12,7 @@
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { byNewest, statsOf, type ClimbItem, type LogItem } from '../lib/view.ts'
+  import { isOn } from '../lib/journey.ts'
   import { yearsOf } from '../lib/year.ts'
 
   const PAGE = 30
@@ -65,6 +66,16 @@
       <span class="name">{entry.climb.name}</span>
       <span class="soft small">{entry.climb.area.name}, {formatDay(entry.log.date)}</span>
     </span>
+  </a>
+{/snippet}
+
+{#snippet link(href: string, name: string, text: string)}
+  <a class="card more" {href}>
+    <span class="grow">
+      <span class="name">{name}</span>
+      <span class="soft small text">{text}</span>
+    </span>
+    <ChevronRight />
   </a>
 {/snippet}
 
@@ -131,14 +142,10 @@
           </section>
         {/if}
         {#if year}
-          <a class="card year" href="#/year/{year}">
-            <span class="grow">
-              <span class="name">{t('yearInReview', { year })}</span>
-              <span class="soft small">{t('yearText')}</span>
-            </span>
-            <ChevronRight />
-          </a>
+          {@render link(`#/year/${year}`, t('yearInReview', { year }), t('yearText'))}
+          {@render link(`#/replay/${year}`, t('replayYear'), t('replayText'))}
         {/if}
+        {@render link('#/trace', t('traces'), t('traceText'))}
       </div>
       <div class="stack">
         {#if stats.hardestFlash || stats.hardestRedpoint}
@@ -191,7 +198,12 @@
       </div>
       {#each days as day (day.date)}
         <div class="day">
-          <h3 class="mono small">{formatDay(day.date)}</h3>
+          <h3 class="mono small">
+            {formatDay(day.date)}
+            {#each store.view.traces.filter((trace) => isOn(trace, day.date)) as trace (trace.id)}
+              <a class="link trace" href="#/trace/{trace.id}">{t('trace')}</a>
+            {/each}
+          </h3>
           <ul>
             {#each day.entries as { climb, log } (log.id)}
               <li>
@@ -295,18 +307,18 @@
   .rows {
     gap: 14px;
   }
-  .year {
+  .more {
     display: flex;
     align-items: center;
     gap: 12px;
     text-decoration: none;
   }
-  .year:hover {
+  .more:hover {
     background: var(--panel);
   }
   .best,
   .projects a,
-  .day a {
+  .day li a {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -320,13 +332,21 @@
     gap: 16px;
   }
   .projects a:hover,
-  .day a:hover {
+  .day li a:hover {
     background: var(--panel);
   }
   .grow > span {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .grow > .text {
+    white-space: normal;
+  }
+  .trace {
+    display: inline-block;
+    padding: 10px 8px;
+    margin: -10px 0;
   }
   .name {
     font-weight: 550;

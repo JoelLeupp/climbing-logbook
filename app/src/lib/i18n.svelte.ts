@@ -55,6 +55,12 @@ export function formatDay(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(i18n.language, options)
 }
 
+/** 2 h 14 min */
+export function formatDuration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
 export function formatDistance(metres: number): string {
   return metres < 1000
     ? `${Math.round(metres / 10) * 10} m`

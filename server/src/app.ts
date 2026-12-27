@@ -32,7 +32,8 @@ export interface Config {
 
 type Env = { Variables: { user: User; token: string } }
 
-const JSON_LIMIT = 8 * 1024 * 1024
+/** Enough for a full batch of the largest traces. */
+const JSON_LIMIT = 16 * 1024 * 1024
 
 export function createApp({ db, dataDir, appDir, inviteOnly = false }: Config) {
   const accounts = createAccounts(db, { inviteOnly })

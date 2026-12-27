@@ -77,8 +77,8 @@ export async function connect(server: string, session: Session) {
 export async function disconnect() {
   const account = await db.getMeta('session')
   if (account) await request(account.server, '/logout', { method: 'POST' }, account.token).catch(() => {})
-  await db.transaction('rw', db.entities, db.files, db.meta, () =>
-    Promise.all([db.entities.clear(), db.files.clear(), db.meta.where('key').notEqual('localUserId').delete()]),
+  await db.transaction('rw', db.entities, db.files, db.points, db.meta, () =>
+    Promise.all([db.entities.clear(), db.files.clear(), db.points.clear(), db.meta.where('key').notEqual('localUserId').delete()]),
   )
   syncStatus.state = 'idle'
   syncStatus.lastSync = null

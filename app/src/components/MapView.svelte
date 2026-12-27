@@ -9,6 +9,11 @@
     dim?: boolean
     small?: boolean
   }
+  export interface Line {
+    points: Place[]
+    /** A recorded trace, or only the straight line from one area to the next. */
+    kind: 'trace' | 'hop'
+  }
   /** Survives leaving the page, so coming back shows the same part of the map. */
   const lastViews = new Map<string, { center: [number, number]; zoom: number }>()
 </script>
@@ -31,6 +36,9 @@
     onpick,
     onlocate,
     focus = null,
+    lines = [],
+    head = null,
+    replay = false,
   }: {
     markers?: Marker[]
     /** Name under which the map position is remembered. Leave out to always fit the markers. */
@@ -40,7 +48,12 @@
     onpick?: (place: Place) => void
     onlocate?: (place: Place) => void
     /** Moves the map whenever it changes. */
-    focus?: { place: Place; bounds?: L.LatLngBoundsLiteral } | null
+    focus?: { place: Place; bounds?: L.LatLngBoundsLiteral; maxZoom?: number } | null
+    lines?: Line[]
+    /** Where the person is, at the end of a line. */
+    head?: Place | null
+    /** The map moves on its own: it flies, and only loads the tiles of the places where it stops. */
+    replay?: boolean
   } = $props()
 
   let element: HTMLDivElement
@@ -50,6 +63,8 @@
   const layer = remembered<MapLayer['id']>('map-layer', 'topo')
 
   const group = L.layerGroup()
+  const drawn: L.Polyline[] = []
+  let walker: L.Marker | undefined
   let position: L.CircleMarker | undefined
   let fitted = false
 
@@ -87,6 +102,7 @@
       attribution: chosen.attribution,
       maxNativeZoom: chosen.maxNativeZoom,
       maxZoom: 20,
+      updateWhenZooming: !replay,
       ...(chosen.bounds && { bounds: chosen.bounds }),
     }).addTo(map)
     return () => void tiles.remove()
@@ -135,9 +151,38 @@
     if (!map || !target) return
     untrack(() => {
       fitted = true
-      if (target.bounds) map!.fitBounds(target.bounds, { maxZoom: 16 })
+      const options: L.FitBoundsOptions = {
+        maxZoom: target.maxZoom ?? 16,
+        // Room for the labels below markers, and for the buttons on the right.
+        paddingTopLeft: [40, 30],
+        paddingBottomRight: [70, 50],
+      }
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (target.bounds && replay && !still) map!.flyToBounds(target.bounds, { ...options, duration: 0.9 })
+      else if (target.bounds) map!.fitBounds(target.bounds, { ...options, animate: !still })
       else map!.setView([target.place.lat, target.place.lng], Math.max(map!.getZoom(), 14))
     })
+  })
+
+  // Runs for every frame of a film, so it moves what is there instead of drawing it again.
+  $effect(() => {
+    if (!map) return
+    lines.forEach(({ points, kind }, index) => {
+      const path = points.map(({ lat, lng }): [number, number] => [lat, lng])
+      drawn[index] ??= L.polyline([], { interactive: false }).addTo(map!)
+      drawn[index].setLatLngs(path)
+      drawn[index].getElement()?.setAttribute('class', `line ${kind}`)
+    })
+    for (const line of drawn.splice(lines.length)) line.remove()
+    if (!head) {
+      walker?.remove()
+      walker = undefined
+    } else if (walker) {
+      walker.setLatLng(head)
+    } else {
+      const icon = L.divIcon({ html: '<div class="walker"></div>', className: '', iconSize: [0, 0] })
+      walker = L.marker(head, { icon, interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(map)
+    }
   })
 
   async function locate() {
@@ -174,9 +219,11 @@
 <div class="map">
   <div class="canvas" bind:this={element} role="application" aria-label={t('map')} lang={i18n.language}></div>
   <div class="tools">
-    <button type="button" class="tool" aria-label={t('myPosition')} disabled={locating} onclick={locate}>
-      <LocateFixed size={20} />
-    </button>
+    {#if !replay}
+      <button type="button" class="tool" aria-label={t('myPosition')} disabled={locating} onclick={locate}>
+        <LocateFixed size={20} />
+      </button>
+    {/if}
     <button
       type="button"
       class="tool"
@@ -293,6 +340,32 @@
   }
   .map :global(.dim) {
     opacity: 0.3;
+  }
+  .map :global(.line) {
+    fill: none;
+    stroke: var(--clay);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    /* The same width while the map flies. */
+    vector-effect: non-scaling-stroke;
+    /* Keeps it apart from the red and brown lines of the maps. */
+    filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
+  }
+  .map :global(.line.hop) {
+    stroke: var(--ink);
+    stroke-width: 3;
+    stroke-dasharray: 2 8;
+  }
+  .map :global(.walker) {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    transform: translate(-50%, -50%);
+    border: 3.5px solid #fff;
+    border-radius: 50%;
+    background: var(--clay);
+    box-shadow: 0 1px 5px rgb(28 27 25 / 0.6);
   }
   .map :global(.pin) {
     position: absolute;

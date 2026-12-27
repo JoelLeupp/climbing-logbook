@@ -1,4 +1,4 @@
-import { ENTITY_TYPES, schemas, type Entity } from '@logbook/shared'
+import { ENTITY_TYPES, PERSONAL_TYPES, schemas, type Entity } from '@logbook/shared'
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
 import { db, posterId, type LocalEntity } from './db.ts'
 import { session } from './session.svelte.ts'
@@ -62,8 +62,8 @@ export async function importBackup(file: Blob): Promise<number> {
   for (const entity of manifest.entities) {
     if (!ENTITY_TYPES.includes(entity.type)) continue
     const own = entity.createdBy === manifest.userId
-    // Logs, comments and cheers of people who are not in this group would have no owner here.
-    if (['log', 'comment', 'cheer'].includes(entity.type) && !own) {
+    // Logs, comments and the like of people who are not in this group would have no owner here.
+    if (PERSONAL_TYPES.includes(entity.type) && !own) {
       if (!sameOwner || !members.has(entity.createdBy)) continue
     }
     const data: Record<string, unknown> = { ...entity.data }
