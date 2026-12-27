@@ -31,7 +31,8 @@ async function tapOutside(pattern: RegExp) {
     const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
     if (bounds) {
       const [left, top, right, bottom] = bounds as [number, number, number, number]
-      const tap = `input tap ${(left + right) / 2} ${(top + bottom) / 2}`
+      // Above the middle: the camera draws its button half under the back and home buttons.
+      const tap = `input tap ${(left + right) / 2} ${Math.round(top + (bottom - top) / 4)}`
       await shell(tap)
       return tap
     }
