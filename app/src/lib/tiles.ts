@@ -101,35 +101,3 @@ export class OfflineTileLayer extends L.TileLayer {
     return image
   }
 }
-
-export interface FoundPlace {
-  name: string
-  bounds: L.LatLngBoundsLiteral
-  lat: number
-  lng: number
-}
-
-/** Real-world place search. Call on submit only: Nominatim does not allow search while typing. */
-export async function findPlaces(query: string, language: string): Promise<FoundPlace[]> {
-  const params = new URLSearchParams({ q: query, format: 'jsonv2', limit: '5', 'accept-language': language })
-  const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`)
-  if (!response.ok) throw new Error(`Place search ${response.status}`)
-  const results = (await response.json()) as {
-    display_name: string
-    lat: string
-    lon: string
-    boundingbox: [string, string, string, string]
-  }[]
-  return results.map((result) => {
-    const [south, north, west, east] = result.boundingbox.map(Number) as [number, number, number, number]
-    return {
-      name: result.display_name,
-      lat: Number(result.lat),
-      lng: Number(result.lon),
-      bounds: [
-        [south, west],
-        [north, east],
-      ],
-    }
-  })
-}

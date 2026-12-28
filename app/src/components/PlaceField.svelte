@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import Search from '@lucide/svelte/icons/search'
   import { i18n, t } from '../lib/i18n.svelte.ts'
-  import { findPlaces, type FoundPlace } from '../lib/tiles.ts'
+  import { findPlaces, suggestPlaces, type FoundPlace } from '../lib/places.ts'
   import type { Place } from '../lib/view.ts'
   import MapView, { type Marker } from './MapView.svelte'
 
@@ -14,18 +15,69 @@
   let failed = $state(false)
   let focus = $state.raw<{ place: Place; bounds?: FoundPlace['bounds'] } | null>(null)
 
+  const PAUSE_MS = 300
+  const MIN_LETTERS = 3
+  let list = $state<HTMLUListElement>()
+  let input: HTMLInputElement
+  let typing: AbortController | undefined
+  onDestroy(() => typing?.abort())
+
+  /** Suggests places after a short pause in the typing. */
+  async function suggest() {
+    typing?.abort()
+    failed = false
+    const text = query.trim()
+    if (text.length < MIN_LETTERS) {
+      results = null
+      return
+    }
+    const { signal } = (typing = new AbortController())
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+    if (signal.aborted) return
+    let found: FoundPlace[] = []
+    try {
+      found = await suggestPlaces(text, i18n.language, value ?? context[0] ?? null, signal)
+    } catch {
+      // Suggestions are only a help. The search button still works and says when it does not.
+    }
+    if (!signal.aborted) results = found.length ? found : null
+  }
+
   async function search() {
+    typing?.abort()
     if (!query.trim()) return
+    const { signal } = (typing = new AbortController())
     searching = true
     failed = false
     try {
-      results = await findPlaces(query, i18n.language)
+      const found = await findPlaces(query, i18n.language)
+      if (!signal.aborted) results = found
     } catch {
+      if (signal.aborted) return
       results = null
       failed = true
     } finally {
       searching = false
     }
+  }
+
+  function choose(place: FoundPlace) {
+    typing?.abort()
+    query = place.name
+    focus = { place, bounds: place.bounds }
+    value = { lat: place.lat, lng: place.lng }
+    results = null
+  }
+
+  /** Up and down go through the results. */
+  function move(event: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    const buttons = [...(list?.querySelectorAll('button') ?? [])]
+    if (!step || !buttons.length) return
+    event.preventDefault()
+    const next = buttons.indexOf(event.target as HTMLButtonElement) + step
+    if (next < 0) input.focus()
+    else buttons[next]?.focus()
   }
 
   const written = $derived(value ? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}` : '')
@@ -47,10 +99,14 @@
     <input
       class="input"
       type="search"
+      autocomplete="off"
       aria-label={t('findPlace')}
       placeholder={t('findPlace')}
+      bind:this={input}
       bind:value={query}
+      oninput={suggest}
       onkeydown={(event) => {
+        move(event)
         if (event.key !== 'Enter') return
         event.preventDefault()
         void search()
@@ -62,17 +118,10 @@
   </div>
   {#if failed}<p class="note bad">{t('findPlaceFailed')}</p>{/if}
   {#if results}
-    <ul class="results">
-      {#each results as place (place.name)}
+    <ul class="results" bind:this={list}>
+      {#each results as place}
         <li>
-          <button
-            type="button"
-            onclick={() => {
-              focus = { place, bounds: place.bounds }
-              value = { lat: place.lat, lng: place.lng }
-              results = null
-            }}>{place.name}</button
-          >
+          <button type="button" onclick={() => choose(place)} onkeydown={move}>{place.name}</button>
         </li>
       {:else}
         <li class="soft small empty">{t('findPlaceNothing')}</li>
