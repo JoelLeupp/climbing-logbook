@@ -109,8 +109,11 @@ jobs:
           cat emulator.log
           exit 1
       - name: Try the APK in it
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: node e2e/android.ts "$RUNNER_TEMP/debug.apk" climbing-logbook.apk
+      - name: What the emulator says
+        if: failure()
+        run: tail -n 60 emulator.log; pgrep -a qemu || echo 'The emulator is gone'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

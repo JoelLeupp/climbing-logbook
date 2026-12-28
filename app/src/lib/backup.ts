@@ -1,9 +1,10 @@
 import { ENTITY_TYPES, PERSONAL_TYPES, schemas, type Entity } from '@logbook/shared'
-import { strFromU8, strToU8, unzip, zip, type AsyncZippable } from 'fflate'
-import { db, type LocalEntity } from './db.ts'
+import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
+import { db, posterId, type LocalEntity } from './db.ts'
 import { session } from './session.svelte.ts'
 import { toUuid } from './uuid.ts'
 import { scheduleSync } from './sync.svelte.ts'
+import { readZip } from './zip.ts'
 
 interface Manifest {
   app: 'climbing-logbook'
@@ -12,7 +13,7 @@ interface Manifest {
   entities: Entity[]
 }
 
-/** A zip with logbook.json and every photo that is on this device. */
+/** A zip with logbook.json and every photo and video that is on this device. */
 export async function exportBackup(): Promise<Blob> {
   const entities = await db.entities.filter((entity) => !entity.deleted).toArray()
   const manifest: Manifest = {
@@ -21,14 +22,24 @@ export async function exportBackup(): Promise<Blob> {
     userId: session.userId,
     entities: entities.map(({ dirty: _, error: __, ...entity }) => entity),
   }
-  const files: AsyncZippable = { 'logbook.json': strToU8(JSON.stringify(manifest, null, 2)) }
+  // One file at a time, handed to the browser as blobs: all videos together may not fit into memory.
+  const parts: Blob[] = []
+  const zip = new Zip((error, chunk) => {
+    if (error) throw error
+    parts.push(new Blob([chunk as Uint8Array<ArrayBuffer>]))
+  })
+  const json = new ZipDeflate('logbook.json')
+  zip.add(json)
+  json.push(strToU8(JSON.stringify(manifest, null, 2)), true)
   for (const { id, blob } of await db.files.toArray()) {
-    files[`media/${id}`] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
+    const file = new ZipPassThrough(`media/${id}`)
+    zip.add(file)
+    file.push(new Uint8Array(await blob.arrayBuffer()), true)
   }
-  const data = await new Promise<Uint8Array>((resolve, reject) =>
-    zip(files, (error, result) => (error ? reject(error) : resolve(result))),
-  )
-  return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
+  zip.end()
+  const backup = new Blob(parts, { type: 'application/zip' })
+  if (backup.size >= 2 ** 32) throw new Error('A zip file ends at 4 GB')
+  return backup
 }
 
 /**
@@ -37,12 +48,8 @@ export async function exportBackup(): Promise<Blob> {
  * in another group. They are derived, so importing the same file twice adds nothing.
  */
 export async function importBackup(file: Blob): Promise<number> {
-  const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) =>
-    file.arrayBuffer().then((buffer) =>
-      unzip(new Uint8Array(buffer), (error, result) => (error ? reject(error) : resolve(result))),
-    reject),
-  )
-  const manifest = JSON.parse(strFromU8(files['logbook.json'] ?? new Uint8Array())) as Manifest
+  const files = await readZip(file)
+  const manifest = JSON.parse((await files.get('logbook.json')?.text()) ?? '') as Manifest
   if (manifest.app !== 'climbing-logbook' || manifest.version !== 1) throw new Error('Not a logbook backup')
 
   const me = session.userId
@@ -77,10 +84,11 @@ export async function importBackup(file: Blob): Promise<number> {
       deleted: false,
       dirty: 1,
     })
-    const media = files[`media/${entity.id}`]
-    if (parsed.data && 'mime' in parsed.data && media) {
-      blobs.set(id, new Blob([media as Uint8Array<ArrayBuffer>], { type: parsed.data.mime }))
-    }
+    if (!('mime' in parsed.data)) continue
+    const media = files.get(`media/${entity.id}`)
+    const poster = files.get(`media/${posterId(entity.id)}`)
+    if (media) blobs.set(id, media.slice(0, media.size, parsed.data.mime))
+    if (poster) blobs.set(posterId(id), poster.slice(0, poster.size, 'image/jpeg'))
   }
 
   let changed = 0
@@ -93,8 +101,9 @@ export async function importBackup(file: Blob): Promise<number> {
         await db.entities.put(entity)
         changed++
       }
-      const blob = blobs.get(entity.id)
-      if (blob && !(await db.files.get(entity.id))) await db.files.put({ id: entity.id, blob, uploaded: 0 })
+    }
+    for (const [id, blob] of blobs) {
+      if (!(await db.files.get(id))) await db.files.put({ id, blob, uploaded: 0 })
     }
   })
   scheduleSync()

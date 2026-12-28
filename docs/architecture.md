@@ -7,7 +7,7 @@
 │   read from memory                │  POST    │   accounts, sync, media  │
 │ IndexedDB                         │ /api/sync│ SQLite (logbook.db)      │
 │   entities, photos, session       │ <──────> │   entities, history      │
-│ Cache: map tiles                  │  media   │ media/ (photo files)     │
+│ Cache: map tiles                  │  media   │ media/ (photos, videos)  │
 └───────────────────────────────────┘          └──────────────────────────┘
 ```
 
@@ -73,6 +73,8 @@ last change it has seen, the server answers with everything newer.
 - Sending the same change twice has no effect, so a lost answer does no harm.
 - The server checks each change alone. It refuses a forbidden or invalid one and accepts the rest.
 - Photos are uploaded separately after their record, and downloaded when they are first shown.
+- A video is a photo record with a video `mime` and two files: the video and a poster, a small picture at
+  `/api/media/:id/poster`. Lists show the poster. The video is only downloaded when somebody opens it.
 
 ## Server
 
@@ -83,6 +85,17 @@ last change it has seen, the server answers with everything newer.
   no cross-site request forgery. Only a hash of each token is stored. Passwords use scrypt.
 - Errors are short codes such as `invalid_invite`. The app translates them.
 - The database is versioned with the list of migrations in [`db.ts`](../server/src/db.ts). Only add to it.
+
+## Videos
+
+Phones record 100 to 400 MB a minute, too much for mobile data and for a small server. So the device converts
+every video before storing it ([`video.ts`](../app/src/lib/video.ts)): 720p H.264 at 2.5 Mbit/s, about
+20 MB a minute, without the place the phone wrote into it. This uses the encoder of the device through
+WebCodecs and [Mediabunny](https://mediabunny.dev). The server needs no ffmpeg, and it works without an account.
+
+- WebCodecs needs https, `localhost` or the Android app. Without it the video is stored unchanged.
+- A file may have up to 200 MB, which is about 10 minutes of converted video.
+- The app has to stay open while it converts. A video taken with the camera is also in the phone's gallery.
 
 ## App
 

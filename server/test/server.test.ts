@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Session, SyncResponse } from '@logbook/shared'
@@ -275,6 +275,25 @@ describe('sync', () => {
 })
 
 describe('media', () => {
+  it('keeps the poster of a video beside it', async () => {
+    const joel = await register('joel')
+    const video = change('photo', { parentType: 'area', parentId: randomUUID(), mime: 'video/mp4', caption: '' })
+    await sync(joel, [video])
+    const upload = (path: string, body: string) =>
+      app.request(`/api/media/${path}`, { method: 'PUT', headers: { Authorization: `Bearer ${joel.token}` }, body })
+    expect((await upload(`${video.id}/poster`, 'picture')).status).toBe(204)
+    expect((await call('GET', `/media/${video.id}`, undefined, joel.token)).status).toBe(404)
+    expect((await upload(video.id, 'film')).status).toBe(204)
+
+    const poster = await call('GET', `/media/${video.id}/poster`, undefined, joel.token)
+    expect([poster.headers.get('Content-Type'), await poster.text()]).toEqual(['image/jpeg', 'picture'])
+    const film = await call('GET', `/media/${video.id}`, undefined, joel.token)
+    expect([film.headers.get('Content-Type'), await film.text()]).toEqual(['video/mp4', 'film'])
+
+    await sync(joel, [{ ...video, deleted: true, updatedAt: 2000 }])
+    await expect.poll(() => readdirSync(join(dataDir, 'media'))).toEqual([])
+  })
+
   it('stores, serves and deletes a photo, for the group only', async () => {
     const joel = await register('joel')
     const marie = await register('marie', joel.group.inviteCode)

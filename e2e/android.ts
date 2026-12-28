@@ -36,9 +36,9 @@ const install = async (apk: string) => {
 }
 const start = () => shell(`am start -W -n ${pkg}/.MainActivity`)
 /** Taps something in another app, found by a part of its description in the view tree. Returns the command. */
-async function tapOutside(pattern: RegExp) {
+async function tapOutside(pattern: RegExp, attempts = 20) {
   let tree = ''
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     tree = await shell('rm -f /data/local/tmp/view.xml; uiautomator dump /data/local/tmp/view.xml > /dev/null 2>&1; cat /data/local/tmp/view.xml')
     const node = tree.match(/<node [^>]*>/g)?.find((text) => pattern.test(text))
     const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number)
@@ -126,6 +126,70 @@ try {
   }
   await expect(page.locator('.item img')).toBeVisible({ timeout: 30_000 })
   await shot('camera-photo')
+
+  // A video as phones write it, made smaller by the WebView of the phone.
+  const videos = page.getByRole('button', { name: 'Open video' })
+  /** What the app stored. Read without showing the player, because that ends the whole emulator. */
+  const storedVideos = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const open = indexedDB.open('climbing-logbook')
+        open.onsuccess = () => resolve(open.result)
+      })
+      const files = await new Promise<{ blob: Blob }[]>((resolve) => {
+        const all = db.transaction('files').objectStore('files').getAll()
+        all.onsuccess = () => resolve(all.result)
+      })
+      db.close()
+      const videos = files.map(({ blob }) => blob).filter((blob) => blob.type.startsWith('video/'))
+      return Promise.all(
+        videos.map(
+          ({ size, type }, index) =>
+            new Promise<{ size: number; type: string; width: number; height: number }>((resolve, reject) => {
+              const video = document.createElement('video')
+              video.onloadedmetadata = () => resolve({ size, type, width: video.videoWidth, height: video.videoHeight })
+              video.onerror = () => reject(new Error(video.error?.message))
+              video.src = URL.createObjectURL(videos[index]!)
+            }),
+        ),
+      )
+    })
+  await page.locator('input[type=file][multiple]').setInputFiles({
+    name: 'phone.mp4',
+    mimeType: 'video/mp4',
+    buffer: readFileSync(new URL('files/phone.mp4', import.meta.url)),
+  })
+  await expect(videos).toHaveCount(1, { timeout: 120_000 })
+  await expect(page.locator('.item img')).toHaveCount(2)
+  const converted = await storedVideos()
+  console.log('The video:', converted)
+  expect(converted).toMatchObject([{ width: 720, height: 1280 }])
+  await shot('video')
+
+  // The button opens the camera app for filming.
+  for (const permission of ['CAMERA', 'RECORD_AUDIO'])
+    await shell(`pm grant com.android.camera2 android.permission.${permission}`)
+  await page.getByRole('button', { name: 'Record video' }).click()
+  await expect.poll(() => shell('dumpsys activity activities | grep -i ResumedActivity'), { timeout: 30_000 }).toMatch(/camera/i)
+  // Filming itself is reported but not required: the encoder of a slow emulator may not write a single frame.
+  try {
+    // The button is there before the camera is ready.
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    // Its place cannot be looked up while filming, because the view tree is only readable when nothing moves.
+    const shutter = await tapOutside(/resource-id="[^"]*shutter_button"/)
+    await new Promise((resolve) => setTimeout(resolve, 15_000))
+    await shot('camera-filming')
+    await shell(shutter)
+    await tapOutside(/resource-id="[^"]*done_button"/, 5)
+    await expect(videos).toHaveCount(2, { timeout: 60_000 })
+    console.log('With the filmed video:', await storedVideos())
+  } catch (error) {
+    console.log('::warning::The camera app of the emulator did not deliver a video.', String(error).slice(0, 300))
+    await shot('camera-not-filmed')
+  }
+  // Leaves the camera app if it is still open.
+  await start()
+  await expect(page.getByRole('button', { name: 'Record video' })).toBeEnabled()
 
   // A trace has to go on while the app is in the background and the screen is off.
   const walkTo = (step: number) =>
@@ -238,6 +302,7 @@ try {
 } catch (error) {
   await shot('failure').catch(() => {})
   console.log(await shell('logcat -d -t 300').catch(String))
+  console.log(await shell("logcat -d | grep -E 'CAM_|MediaRecorder|StagefrightRecorder|chromium|FileChooser' | tail -n 150").catch(String))
   throw error
 } finally {
   await device.close()

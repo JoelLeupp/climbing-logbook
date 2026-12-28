@@ -1,6 +1,6 @@
 import { schemas, type DataByType, type EntityType } from '@logbook/shared'
 import { liveQuery } from 'dexie'
-import { db, type LocalEntity } from './db.ts'
+import { db, deleteFiles, type LocalEntity } from './db.ts'
 import { uuid } from './uuid.ts'
 import { buildView } from './view.ts'
 import { session } from './session.svelte.ts'
@@ -73,6 +73,6 @@ async function setDeleted(id: string, deleted: boolean) {
     dirty: 1,
     error: undefined,
   })
-  if (deleted && entity.type === 'photo') await db.files.delete(id)
+  if (deleted && entity.type === 'photo') await deleteFiles(id)
   scheduleSync()
 }
