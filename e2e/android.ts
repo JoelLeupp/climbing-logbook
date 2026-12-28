@@ -86,6 +86,8 @@ try {
   await page.getByLabel('Name', { exact: true }).fill('Moss Roof')
   await page.getByLabel('Grade').selectOption('7a')
   await page.getByRole('button', { name: 'Save' }).click()
+  // The address changes only once the climb is stored.
+  await expect(page.getByRole('heading', { name: 'Moss Roof' })).toBeVisible()
 
   // German has the longest labels. The dialog still has to end above the buttons of the phone.
   const climb = page.url()
@@ -201,8 +203,10 @@ try {
   // The video is made by the encoder of the phone and handed to the share sheet of Android.
   await page.goto(`http://localhost/#/replay/${new Date().getFullYear()}`)
   await page.getByRole('button', { name: 'Share as a video' }).first().click()
-  const video = page.getByLabel('Video of your climbing year')
-  await expect(video).toBeVisible({ timeout: 180_000 })
+  // Drawing a player can end the whole emulator, so the page loads the video without showing it.
+  await page.addStyleTag({ content: 'video { display: none !important }' })
+  const video = page.locator('dialog video')
+  await expect(video).toBeAttached({ timeout: 180_000 })
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeGreaterThan(3)
   await shot('video')
   await page.getByRole('button', { name: 'Share video' }).click()
