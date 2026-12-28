@@ -90,7 +90,6 @@
       <p class="soft small">{t('keepAppOpen')}</p>
       <button type="button" class="button" onclick={onclose}>{t('cancel')}</button>
     {/if}
-    {#if stops.some(({ trace }) => trace)}<p class="soft small">{t('videoWithoutTraces')}</p>{/if}
   </div>
 </Dialog>
 

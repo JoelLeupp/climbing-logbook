@@ -1,7 +1,6 @@
-import { isSend, type Trace } from '@logbook/shared'
-import { localDay, timeOf } from './day.ts'
+import { isSend } from '@logbook/shared'
+import { timeOf } from './day.ts'
 import { outingsOf, photosOf } from './feed.ts'
-import { placeAt } from './trace.ts'
 import {
   distance,
   placeOf,
@@ -10,7 +9,6 @@ import {
   type LogItem,
   type PhotoItem,
   type Place,
-  type TraceItem,
   type View,
 } from './view.ts'
 
@@ -27,17 +25,16 @@ export interface Stop {
   area: AreaItem
   moments: Moment[]
   photo?: PhotoItem
-  trace?: TraceItem
 }
 
 /** In the order of time. Those without a time come last, as entered. */
-const byTime = (a: Moment, b: Moment) =>
+export const byTime = (a: Moment, b: Moment) =>
   (a.time ?? Infinity) - (b.time ?? Infinity) || a.log.createdAt - b.log.createdAt || 0
-const toMoment = ({ climb, log }: { climb: ClimbItem; log: LogItem }): Moment => ({ climb, log, time: timeOf(log) })
+export const toMoment = ({ climb, log }: { climb: ClimbItem; log: LogItem }): Moment => ({ climb, log, time: timeOf(log) })
 
 /** Everything a person did in a year, in the order it happened. */
 export function stopsOf(view: View, userId: string, year: string): Stop[] {
-  const stops = outingsOf(view)
+  return outingsOf(view)
     .filter((outing) => outing.userId === userId && outing.date.startsWith(`${year}-`))
     .map((outing): Stop => {
       const moments = outing.entries.map(toMoment).sort(byTime)
@@ -45,15 +42,7 @@ export function stopsOf(view: View, userId: string, year: string): Stop[] {
       return { date: outing.date, area: outing.area, moments, photo }
     })
     .sort((a, b) => a.date.localeCompare(b.date) || byTime(a.moments[0]!, b.moments[0]!))
-  for (const trace of view.traces) {
-    const stop = stops.find((candidate) => !candidate.trace && isOn(trace, candidate.date))
-    if (stop) stop.trace = trace
-  }
-  return stops
 }
-
-export const isOn = (trace: { startedAt: number; endedAt: number }, day: string) =>
-  localDay(trace.startedAt) <= day && day <= localDay(trace.endedAt)
 
 const TRAVEL = 1800
 const OVERVIEW = 1200
@@ -77,9 +66,9 @@ export function scenesOf(stops: Stop[], maxLength = MAX_LENGTH): Scene[] {
     scenes.push({ stop, from, length, kind })
     from += length
   }
-  stops.forEach(({ area, moments, photo, trace }, index) => {
+  stops.forEach(({ area, moments, photo }, index) => {
     if (index === 0 || stops[index - 1]!.area !== area) add(index, 'travel', TRAVEL)
-    add(index, 'stay', 900 + 350 * Math.min(moments.length, 10) + (photo ? 900 : 0) + (trace ? 3000 : 0))
+    add(index, 'stay', 900 + 350 * Math.min(moments.length, 10) + (photo ? 900 : 0))
   })
   if (stops.length) add(stops.length - 1, 'end', OVERVIEW)
   const speed = Math.max(1, from / maxLength)
@@ -140,38 +129,4 @@ export function totalsAt(stops: Stop[], stop: number, shown: number) {
     climbs: new Set(sent.map(({ climb }) => climb)).size,
     areas: new Set(past.map(({ area }) => area)).size,
   }
-}
-
-/** What was climbed on the days of a trace. */
-export function momentsOn(view: View, userId: string, trace: { startedAt: number; endedAt: number }): Moment[] {
-  return view.climbs
-    .flatMap((climb) => climb.logs.map((log) => ({ climb, log })))
-    .filter(({ log }) => log.createdBy === userId && log.status !== 'todo' && isOn(trace, log.date))
-    .map(toMoment)
-    .sort(byTime)
-}
-
-/** Metres from the climb. Further away, the entry was made later, such as on the way home. */
-const AT_THE_CLIMB = 1000
-
-/** Where it happened: the position of the climb if it has its own, otherwise where the trace was then. */
-export function placeOfMoment({ climb, time }: Moment, trace: Trace | null): Place {
-  const known = placeOf(climb)
-  if (climb.lat !== null || !trace || time === null || time < trace.startedAt || time > trace.endedAt) return known
-  const traced = placeAt(trace, time)
-  return distance(traced, known) <= AT_THE_CLIMB ? traced : known
-}
-
-const SAME_SPOT = 40
-
-/** Climbs next to each other share a marker, otherwise nobody could read the labels. */
-export function spotsOf(moments: Moment[], trace: Trace | null): { place: Place; moments: Moment[] }[] {
-  const spots: { place: Place; moments: Moment[] }[] = []
-  for (const moment of moments) {
-    const place = placeOfMoment(moment, trace)
-    const spot = spots.find((candidate) => distance(candidate.place, place) <= SAME_SPOT)
-    if (spot) spot.moments.push(moment)
-    else spots.push({ place, moments: [moment] })
-  }
-  return spots
 }

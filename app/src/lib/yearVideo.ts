@@ -112,13 +112,11 @@ function layerFor(stops: Stop[], id: MapLayer['id']): MapLayer {
 
 function createFilm(
   c: CanvasRenderingContext2D,
-  allStops: Stop[],
+  stops: Stop[],
   texts: VideoTexts,
   layer: MapLayer,
   photoOf: (stop: Stop) => Promise<Blob | null>,
 ) {
-  // Never draw a trace here. It is private and may start at somebody's front door.
-  const stops = allStops.map(({ trace: _, ...stop }): Stop => stop)
   const scenes = scenesOf(stops, MAX_LENGTH)
   const length = scenes.at(-1)!.from + scenes.at(-1)!.length
   const views = new Map<string, View>()

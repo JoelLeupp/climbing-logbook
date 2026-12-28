@@ -57,6 +57,12 @@ const migrations = [
   ) STRICT;
   CREATE INDEX history_by_entity ON history (entity_id, id);
   `,
+  // GPS recordings are no longer part of the app. The one with the highest seq stays without its positions,
+  // because a seq must never be given twice.
+  `
+  DELETE FROM entities WHERE type = 'trace' AND seq < (SELECT max(seq) FROM entities);
+  UPDATE entities SET data = '{}', deleted = 1 WHERE type = 'trace';
+  `,
 ]
 
 export type Db = DatabaseSync

@@ -4,6 +4,8 @@
   export interface Marker extends Place {
     id: string
     label: string
+    /** A second, quieter line below the label. */
+    note?: string
     count?: number
     href?: string
     dim?: boolean
@@ -11,8 +13,8 @@
   }
   export interface Line {
     points: Place[]
-    /** A recorded trace, or only the straight line from one area to the next. */
-    kind: 'trace' | 'hop'
+    /** Thicker for a way that was taken more often. */
+    times?: number
   }
   /** Survives leaving the page, so coming back shows the same part of the map. */
   const lastViews = new Map<string, { center: [number, number]; zoom: number }>()
@@ -22,6 +24,7 @@
   import Layers from '@lucide/svelte/icons/layers'
   import LocateFixed from '@lucide/svelte/icons/locate-fixed'
   import L from 'leaflet'
+  import Route from '@lucide/svelte/icons/route'
   import { onMount, untrack } from 'svelte'
   import { i18n, t } from '../lib/i18n.svelte.ts'
   import { currentPosition } from '../lib/platform.ts'
@@ -39,6 +42,7 @@
     lines = [],
     head = null,
     replay = false,
+    trace = $bindable(),
   }: {
     markers?: Marker[]
     /** Name under which the map position is remembered. Leave out to always fit the markers. */
@@ -54,6 +58,8 @@
     head?: Place | null
     /** The map moves on its own: it flies, and only loads the tiles of the places where it stops. */
     replay?: boolean
+    /** Whether the web of the person's climbs is shown. Leave out where there is none to show. */
+    trace?: boolean
   } = $props()
 
   let element: HTMLDivElement
@@ -115,6 +121,11 @@
     const label = document.createElement('span')
     label.className = 'marker-label'
     label.textContent = marker.label
+    if (marker.note) {
+      const note = document.createElement('small')
+      note.textContent = marker.note
+      label.append(note)
+    }
     const dot = document.createElement('span')
     dot.className = 'marker-dot'
     if (marker.count) dot.textContent = String(marker.count)
@@ -167,11 +178,13 @@
   // Runs for every frame of a film, so it moves what is there instead of drawing it again.
   $effect(() => {
     if (!map) return
-    lines.forEach(({ points, kind }, index) => {
+    lines.forEach(({ points, times = 1 }, index) => {
       const path = points.map(({ lat, lng }): [number, number] => [lat, lng])
       drawn[index] ??= L.polyline([], { interactive: false }).addTo(map!)
       drawn[index].setLatLngs(path)
-      drawn[index].getElement()?.setAttribute('class', `line ${kind}`)
+      const shape = drawn[index].getElement() as SVGElement | undefined
+      shape?.setAttribute('class', 'line')
+      if (shape) shape.style.strokeWidth = String(3 + Math.min(times - 1, 4))
     })
     for (const line of drawn.splice(lines.length)) line.remove()
     if (!head) {
@@ -246,6 +259,11 @@
       </div>
     {/if}
   </div>
+  {#if trace !== undefined}
+    <button type="button" class="button trace" aria-pressed={trace} onclick={() => (trace = !trace)}>
+      <Route size={18} />{t('showTrace')}
+    </button>
+  {/if}
 </div>
 
 <style>
@@ -275,6 +293,17 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--card);
+  }
+  .trace {
+    position: absolute;
+    z-index: 1000;
+    left: 16px;
+    bottom: 28px;
+  }
+  .trace[aria-pressed='true'] {
+    border-color: var(--moss);
+    background: var(--moss);
+    color: #fff;
   }
   .tool:disabled {
     opacity: 0.6;
@@ -333,29 +362,30 @@
     background: rgb(255 255 255 / 0.94);
     color: var(--ink);
     font: 600 0.8125rem/1.35 var(--sans);
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     box-shadow: 0 1px 3px rgb(28 27 25 / 0.3);
+  }
+  .map :global(.marker-label small) {
+    display: block;
+    color: var(--ink-soft);
+    font: 450 0.75rem/1.3 var(--sans);
   }
   .map :global(.dim) {
     opacity: 0.3;
   }
   .map :global(.line) {
     fill: none;
-    stroke: var(--clay);
-    stroke-width: 4.5;
+    stroke: var(--ink);
+    stroke-dasharray: 2 8;
     stroke-linecap: round;
     stroke-linejoin: round;
     /* The same width while the map flies. */
     vector-effect: non-scaling-stroke;
     /* Keeps it apart from the red and brown lines of the maps. */
     filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
-  }
-  .map :global(.line.hop) {
-    stroke: var(--ink);
-    stroke-width: 3;
-    stroke-dasharray: 2 8;
   }
   .map :global(.walker) {
     position: absolute;

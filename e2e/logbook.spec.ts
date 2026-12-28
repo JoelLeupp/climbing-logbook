@@ -56,7 +56,13 @@ const showList = async (page: Page) => {
   if (await list.isVisible()) await list.click()
 }
 
-async function addArea(page: Page, name: string) {
+const showMap = async (page: Page) => {
+  const map = page.getByRole('button', { name: 'Map', exact: true })
+  await expect(page.getByLabel('Search a name or grade')).toBeVisible()
+  if (await map.isVisible()) await map.click()
+}
+
+async function addArea(page: Page, name: string, coordinates?: string) {
   await page.goto('/#/')
   await showList(page)
   await page.getByRole('button', { name: 'New area' }).click()
@@ -65,6 +71,10 @@ async function addArea(page: Page, name: string) {
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await page.getByRole('button', { name: 'Ausserferrera, Schweiz' }).click()
   await expect(page.getByLabel('Coordinates')).toHaveValue('46.55000, 9.43000')
+  if (coordinates) {
+    await page.getByLabel('Coordinates').fill(coordinates)
+    await page.getByLabel('Coordinates').press('Tab')
+  }
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
@@ -263,63 +273,37 @@ test('the year becomes a picture with the chosen photos', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^climbing-\d{4}\.jpg$/)
 })
 
-test('a trace shows where the person was and what they climbed, in order', async ({ page, context }) => {
-  await context.grantPermissions(['geolocation'])
-  const walkTo = (step: number) =>
-    context.setGeolocation({ latitude: 46.55 + step * 0.0005, longitude: 9.43, accuracy: 5 })
-  await walkTo(0)
+test('the map connects the places in the order they were climbed in', async ({ page }) => {
   await startAlone(page)
+  const button = page.getByRole('button', { name: 'Show trace' })
   await addArea(page, 'Magic Wood')
   await addClimb(page, 'Bridge', 'Moss Roof', '7a')
-  const climb = page.url()
+  await page.goto('/#/')
+  await showMap(page)
+  // Nothing was climbed yet.
+  await expect(page.getByRole('button', { name: 'Map style' })).toBeVisible()
+  await expect(button).toHaveCount(0)
+  await page.locator('.marker-label', { hasText: 'Magic Wood' }).click()
+  await page.getByRole('link', { name: /Moss Roof/ }).click()
+  await page.getByRole('button', { name: 'Flash', exact: true }).click()
 
-  await page.goto('/#/trace')
-  await page.getByRole('button', { name: 'Start trace' }).click()
-  const running = page.getByRole('region', { name: 'Trace is running' })
-  await expect(running).toBeVisible()
-  await expect(running.getByText('Waiting for GPS')).toHaveCount(0)
-  const line = page.locator('.line.trace')
-  for (const step of [1, 2]) {
-    const before = await line.getAttribute('d')
-    await walkTo(step)
-    await expect(line).not.toHaveAttribute('d', before!)
-  }
-
-  // It goes on after a restart, and the climb is on it.
-  await page.goto(climb)
-  await page.reload()
+  await addArea(page, 'Ponte Brolla', '46.18600, 8.75400')
+  await addClimb(page, 'South', 'Quarzo', '5b')
   await page.getByRole('button', { name: 'Flash', exact: true }).click()
   await page.goto('/#/')
-  await page.getByRole('link', { name: /Trace is running/ }).click()
-  await expect(running.getByRole('link', { name: /^1 7a Moss Roof/ })).toBeVisible()
-  const before = await line.getAttribute('d')
-  await walkTo(4)
-  await expect(line).not.toHaveAttribute('d', before!)
-  await page.getByRole('button', { name: 'Stop trace' }).click()
+  // Also takes away the message about the ascent, which covers the button for a moment.
+  await page.reload()
+  await showMap(page)
+  await expect(page.locator('.line')).toHaveCount(0)
+  await button.click()
+  await expect(page.locator('.line')).toHaveAttribute('d', /M.*L/)
+  await expect(page.locator('.marker-label', { hasText: 'Ponte Brolla' })).toHaveText(/Ponte Brolla.*\d{4}/)
 
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
-  // Only the date and the order, no distance, duration or time of day.
-  await expect(page.locator('.panel')).not.toHaveText(/\d (m|km|min|h)\b|\d:\d\d/)
-  await expect(page.locator('.line.trace')).toHaveAttribute('d', /L/)
-  await expect(page.locator('.marker-label')).toHaveText('1 Moss Roof')
-  await page.getByRole('button', { name: 'Play' }).click()
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
-
-  await page.goto('/#/logbook')
-  await page.getByRole('link', { name: 'Trace', exact: true }).click()
-  await page.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByRole('link', { name: /^Magic Wood/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await page.getByRole('link', { name: /^Magic Wood/ }).click()
-  await expect(page.locator('.line.trace')).toHaveAttribute('d', /L/)
-})
-
-test('says so when there is no permission for a trace', async ({ page }) => {
-  await startAlone(page)
-  await page.goto('/#/trace')
-  await page.getByRole('button', { name: 'Start trace' }).click()
-  await expect(page.getByRole('status')).toContainText('Your position is not available')
-  await expect(page.getByRole('button', { name: 'Start trace' })).toBeVisible()
+  // It stays on, and goes away again.
+  await page.reload()
+  await expect(page.locator('.line')).toHaveCount(1)
+  await button.click()
+  await expect(page.locator('.line')).toHaveCount(0)
 })
 
 test('the time of an entry can be corrected', async ({ page }) => {
@@ -347,6 +331,10 @@ test('plays the year on the map from the first day to the last', async ({ page }
   await expect(page.getByRole('link', { name: /7a Moss Roof/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Climbing year/ })).toBeVisible()
   await expect(page.getByText('1 climbed')).toBeVisible()
+
+  // The map is the main thing.
+  const share = await page.locator('.film .map').first().evaluate((map) => map.clientHeight / innerHeight)
+  expect(share).toBeGreaterThan(0.5)
 
   // Dragging goes back in time and stops the film.
   await page.getByRole('slider', { name: 'Timeline' }).fill('0')

@@ -191,49 +191,12 @@ try {
   await start()
   await expect(page.getByRole('button', { name: 'Record video' })).toBeEnabled()
 
-  // A trace has to go on while the app is in the background and the screen is off.
-  const walkTo = (step: number) =>
-    execFileSync(`${process.env.ANDROID_HOME}/platform-tools/adb`, ['emu', 'geo', 'fix', '9.4418', String(46.5272 + step * 0.0005)])
-  const walk = async (from: number, to: number) => {
-    for (let step = from; step <= to; step++) {
-      walkTo(step)
-      await new Promise((resolve) => setTimeout(resolve, 4000))
-    }
-  }
-  await shell(`pm grant ${pkg} android.permission.POST_NOTIFICATIONS`)
-  await page.goto('http://localhost/#/trace')
-  await page.getByRole('button', { name: 'Start trace' }).click()
-  await expect(page.getByRole('button', { name: 'Stop trace' })).toBeVisible()
-  await walk(0, 3)
-  await shell('input keyevent HOME')
-  await shell('input keyevent SLEEP')
-  await walk(4, 14)
-  expect(await shell('dumpsys notification --noredact')).toContain('Trace is running')
-  await shell('input keyevent WAKEUP')
-  await shell('wm dismiss-keyguard')
-  await start()
-  await page.getByRole('button', { name: 'Stop trace' }).click()
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 30_000 })
-  await shot('trace')
-  const walked = await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('climbing-logbook')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    const records = await new Promise<{ type: string; data: { points: number[][] } }[]>((resolve, reject) => {
-      const all = database.transaction('entities').objectStore('entities').getAll()
-      all.onsuccess = () => resolve(all.result)
-      all.onerror = () => reject(all.error)
-    })
-    database.close()
-    const lats = records.find(({ type }) => type === 'trace')!.data.points.map(([lat]) => lat!)
-    return Math.round((Math.max(...lats) - Math.min(...lats)) * 111_195)
-  })
-  console.log(`Trace: ${walked} m`)
-  // 14 steps of 55 m, most of them with the screen off.
-  expect(walked).toBeGreaterThan(550)
-  expect(await shell('dumpsys notification --noredact')).not.toContain('Trace is running')
+  // The app only looks up the position when asked, never in the background.
+  expect(await shell(`dumpsys package ${pkg}`)).not.toContain('FOREGROUND_SERVICE_LOCATION')
+
+  await page.goto(`http://localhost/#/replay/${new Date().getFullYear()}`)
+  await expect(page.getByRole('slider', { name: 'Timeline' })).toBeVisible()
+  await shot('animated-year')
 
   // The video is made by the encoder of the phone and handed to the share sheet of Android.
   await page.goto(`http://localhost/#/replay/${new Date().getFullYear()}`)
@@ -253,6 +216,8 @@ try {
   // Real map servers. Reported but not required, so their outages do not fail our build.
   await page.goto('http://localhost/#/')
   await page.getByRole('button', { name: 'Map', exact: true }).click()
+  await page.getByRole('button', { name: 'Show trace' }).click()
+  await expect(page.getByRole('button', { name: 'Show trace', pressed: true })).toBeVisible()
   for (const layer of ['OpenTopoMap', 'swisstopo', 'OpenStreetMap']) {
     await page.getByRole('button', { name: 'Map style' }).click()
     await page.getByRole('button', { name: layer }).click()

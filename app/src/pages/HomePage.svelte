@@ -1,6 +1,5 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus'
-  import Route from '@lucide/svelte/icons/route'
   import { onMount } from 'svelte'
   import AreaForm from '../components/AreaForm.svelte'
   import ClimbList from '../components/ClimbList.svelte'
@@ -10,8 +9,8 @@
   import SyncBadge from '../components/SyncBadge.svelte'
   import { countClimbs, formatDistance, t, tn } from '../lib/i18n.svelte.ts'
   import { knownPosition } from '../lib/platform.ts'
-  import { recorder, startTrace } from '../lib/recorder.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
+  import { Trace } from '../lib/trace.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
   import { distance, search, type AreaItem, type ClimbItem, type Place, type SectorItem } from '../lib/view.ts'
 
@@ -47,6 +46,8 @@
       dim: query.trim() !== '' && !hits.has(area.id),
     })),
   )
+
+  const trace = new Trace(() => view.climbs, 'area', () => markers)
 
   onMount(async () => {
     here = await knownPosition()
@@ -92,11 +93,6 @@
 {/snippet}
 
 {#snippet nearby()}
-  {#if recorder.since}
-    <a class="note near running" href="#/trace">
-      <span>{t('traceRunning')}</span>
-    </a>
-  {/if}
   {#if near}
     <a class="note near" href="#/area/{near.area.id}">
       <span>{t('nearArea', { name: near.area.name })}</span>
@@ -106,17 +102,21 @@
 {/snippet}
 
 {#snippet map()}
-  <MapView {markers} memory="home" pin={picked} onpick={(place) => (picked = place)} onlocate={(place) => (here = place)} />
+  <MapView
+    markers={trace.markers}
+    lines={trace.lines}
+    bind:trace={() => (picked ? undefined : trace.shown), (value) => (trace.shown = value)}
+    memory="home"
+    pin={picked}
+    onpick={(place) => (picked = place)}
+    onlocate={(place) => (here = place)}
+  />
   {#if picked}
     <div class="picked">
       <button type="button" class="button primary" onclick={() => (creating = true)}>
         <Plus size={18} />{t('createHere')}
       </button>
       <button type="button" class="button" onclick={() => (picked = null)}>{t('cancel')}</button>
-    </div>
-  {:else if !viewport.wide && !recorder.since}
-    <div class="picked">
-      <button type="button" class="button" onclick={startTrace}><Route size={18} />{t('startTrace')}</button>
     </div>
   {/if}
 {/snippet}
@@ -252,10 +252,6 @@
     font-weight: 550;
     color: var(--moss-dark);
     text-decoration: none;
-  }
-  .running {
-    background: var(--clay-tint);
-    color: var(--clay);
   }
   .empty {
     gap: 8px;

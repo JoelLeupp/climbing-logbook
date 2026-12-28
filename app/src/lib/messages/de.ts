@@ -241,21 +241,9 @@ export const de = {
   previousYear: 'Jahr davor',
   nextYear: 'Jahr danach',
 
-  // Traces and the animated year
-  trace: 'Spur',
-  traces: 'Spuren',
-  traceText: 'Zeigt dir auf der Karte, wo du warst und in welcher Reihenfolge du was geklettert hast. Nur du siehst deine Spuren.',
-  startTrace: 'Spur starten',
-  stopTrace: 'Spur beenden',
-  traceRunning: 'Spur läuft',
-  traceNotification: 'Tippe hier, um sie zu sehen oder zu beenden.',
-  traceHintApp: 'Läuft auch mit ausgeschaltetem Bildschirm. Wenn du die App ganz schliesst, macht die Spur Pause, bis du sie wieder öffnest.',
-  traceHintBrowser: 'Im Browser läuft die Spur nur, solange diese Seite offen und der Bildschirm an ist. In der Android-App läuft sie auch im Hintergrund.',
-  waitingForGps: 'Warte auf GPS',
-  traceNothing: 'Du hast dich kaum bewegt oder es gab kein GPS. Darum wurde keine Spur gespeichert.',
-  traceInterrupted: 'Die App war geschlossen, darum ist deine Spur zu Ende.',
-  traceDeleted: 'Spur gelöscht',
-  climbedNothing: 'An diesem Tag ist nichts eingetragen.',
+  // The trace and the animated year
+  showTrace: 'Spur zeigen',
+  traceOnePlace: 'Hier gibt es erst einen Ort mit Ascents. Ab zwei Orten siehst du die Verbindungen.',
   time: 'Uhrzeit',
   play: 'Abspielen',
   pause: 'Pause',
@@ -268,7 +256,6 @@ export const de = {
   makingVideo: 'Dein Video wird erstellt',
   keepAppOpen: 'Lass die App offen, bis es fertig ist.',
   videoFailed: 'Das Video konnte nicht erstellt werden.',
-  videoWithoutTraces: 'Deine Spuren sind nicht im Video. Sie könnten zeigen, wo du wohnst.',
   shareVideo: 'Video teilen',
   saveVideo: 'Video speichern',
 

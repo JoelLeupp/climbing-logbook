@@ -3,8 +3,6 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Geolocation } from '@capacitor/geolocation'
 import { Share } from '@capacitor/share'
-import { BackgroundGeolocation } from '@capgo/background-geolocation'
-import type { RecordedPoint } from './db.ts'
 import type { Place } from './view.ts'
 
 /** True inside the Android app, false in a browser. */
@@ -29,68 +27,6 @@ export async function knownPosition(): Promise<Place | null> {
     return location === 'granted' ? await currentPosition() : null
   } catch {
     return null
-  }
-}
-
-/** Asks for what recording a trace needs. Throws when there will be no positions. */
-export async function allowRecording() {
-  if (!isNative) return void (await currentPosition())
-  // The notification is how Android shows that a trace is running. Recording works without it too.
-  const { location } = await BackgroundGeolocation.requestPermissions({ permissions: ['location', 'notification'] })
-  if (location !== 'granted') throw new Error('Location permission denied')
-  await BackgroundGeolocation.clearLocationLog()
-}
-
-/**
- * Records positions until the returned function is called. A browser only does it while the page is open.
- * Android goes on with the screen off: a service writes to a file that `takePositions` reads, because
- * the app itself sleeps in the background.
- */
-export function recordPositions(
-  notification: { title: string; message: string },
-  onposition: (point: RecordedPoint) => void,
-  onfail: () => void,
-): () => Promise<void> {
-  if (isNative) {
-    void BackgroundGeolocation.start(
-      {
-        backgroundTitle: notification.title,
-        backgroundMessage: notification.message,
-        distanceFilter: 10,
-        minIntervalMs: 10_000,
-        locationLog: true,
-      },
-      (_, error) => {
-        // Already started means that only the page was loaded again, not the app.
-        if (error && error.code !== 'ALREADY_STARTED') onfail()
-      },
-    )
-    return () => BackgroundGeolocation.stop()
-  }
-  const id = navigator.geolocation.watchPosition(
-    ({ coords, timestamp }) =>
-      onposition({ time: timestamp, lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
-    (error) => {
-      // No position right now, as in a tunnel, is not the end.
-      if (error.code === error.PERMISSION_DENIED) onfail()
-    },
-    { enableHighAccuracy: true },
-  )
-  return async () => navigator.geolocation.clearWatch(id)
-}
-
-/** Hands over what Android recorded since the last time, and forgets it there once `keep` is done. */
-export async function takePositions(keep: (points: RecordedPoint[]) => Promise<unknown>) {
-  if (!isNative) return
-  for (;;) {
-    const { entries } = await BackgroundGeolocation.getLocationLog({ limit: 1000 })
-    if (!entries.length) return
-    await keep(
-      entries.flatMap(({ time, latitude, longitude, accuracy }) =>
-        time ? [{ time, lat: latitude, lng: longitude, accuracy: accuracy ?? Infinity }] : [],
-      ),
-    )
-    await BackgroundGeolocation.clearLocationLog({ upToId: entries.at(-1)!.id })
   }
 }
 
