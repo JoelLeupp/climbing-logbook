@@ -1,9 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { oneDescription } from '@logbook/shared'
 
 /** Append only. Each entry runs once, in order, tracked by SQLite's user_version. */
-const migrations = [
+const migrations: (string | ((db: Db) => void))[] = [
   `
   CREATE TABLE groups (
     id TEXT PRIMARY KEY,
@@ -63,6 +64,13 @@ const migrations = [
   DELETE FROM entities WHERE type = 'trace' AND seq < (SELECT max(seq) FROM entities);
   UPDATE entities SET data = '{}', deleted = 1 WHERE type = 'trace';
   `,
+  // An area or sector has one text instead of three. The apps do the same on the device, so seq stays.
+  (db) => {
+    const update = db.prepare('UPDATE entities SET data = ? WHERE id = ?')
+    for (const { id, data } of db.prepare("SELECT id, data FROM entities WHERE type IN ('area', 'sector')").all()) {
+      update.run(JSON.stringify(oneDescription(JSON.parse(data as string))), id as string)
+    }
+  },
 ]
 
 export type Db = DatabaseSync
@@ -72,9 +80,10 @@ export function openDb(dataDir: string): Db {
   const db = new DatabaseSync(join(dataDir, 'logbook.db'))
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-  migrations.slice(version).forEach((sql, index) => {
+  migrations.slice(version).forEach((migration, index) => {
     transaction(db, () => {
-      db.exec(sql)
+      if (typeof migration === 'string') db.exec(migration)
+      else migration(db)
       db.exec(`PRAGMA user_version = ${version + index + 1}`)
     })
   })

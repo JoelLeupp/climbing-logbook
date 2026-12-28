@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Area } from '@logbook/shared'
+  import { DESCRIPTION_MAX, type Area } from '@logbook/shared'
   import { t } from '../lib/i18n.svelte.ts'
   import { go } from '../lib/router.svelte.ts'
   import { save } from '../lib/store.svelte.ts'
@@ -15,8 +15,6 @@
   let form = $state<Omit<Area, 'lat' | 'lng'>>({
     name: start?.name ?? '',
     description: start?.description ?? '',
-    approach: start?.approach ?? '',
-    notes: start?.notes ?? '',
     rating: start?.rating ?? null,
   })
   // svelte-ignore state_referenced_locally
@@ -45,16 +43,8 @@
       {#if tried && !position}<p class="note bad">{t('positionNeeded')}</p>{/if}
     </div>
     <label class="field">
-      <span>{t('approach')}</span>
-      <textarea class="input" maxlength="10000" bind:value={form.approach}></textarea>
-    </label>
-    <label class="field">
       <span>{t('description')}</span>
-      <textarea class="input" maxlength="10000" bind:value={form.description}></textarea>
-    </label>
-    <label class="field">
-      <span>{t('notes')}</span>
-      <textarea class="input" maxlength="10000" bind:value={form.notes}></textarea>
+      <textarea class="input" maxlength={DESCRIPTION_MAX} bind:value={form.description}></textarea>
     </label>
     <div class="field"><span class="label">{t('rating')}</span><Rating editable bind:value={form.rating} /></div>
     <button class="button primary">{t('save')}</button>

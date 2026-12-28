@@ -42,6 +42,9 @@ Early versions had a type `trace` for GPS recordings. Updating removes them from
 A server refuses a whole sync that contains a record type it does not know. After adding a type, update the
 server before the apps.
 
+Early versions had separate texts for the approach and notes of an area or sector. `oneDescription` in the model
+puts them into the description: when the app or server is updated, and when old data arrives by sync or backup.
+
 ## The trace and the animated year
 
 - [`web.ts`](../app/src/lib/web.ts) connects the places somebody climbed at, in the order they did it: areas on

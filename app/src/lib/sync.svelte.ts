@@ -1,5 +1,6 @@
 import {
   PUSH_LIMIT,
+  oneDescription,
   type ErrorCode,
   type Group,
   type Session,
@@ -191,7 +192,9 @@ export async function applyResponse(sent: LocalEntity[], result: Pick<SyncRespon
   for (const entity of result.entities) {
     const local = await db.entities.get(entity.id)
     if (local?.dirty) continue
-    await db.entities.put({ ...entity, dirty: 0 })
+    // A server that was not updated yet still sends the separate texts of early versions.
+    const data = entity.type === 'area' || entity.type === 'sector' ? oneDescription(entity.data) : entity.data
+    await db.entities.put({ ...entity, data, dirty: 0 })
     if (entity.type === 'photo' && entity.deleted) await deleteFiles(entity.id)
   }
 }

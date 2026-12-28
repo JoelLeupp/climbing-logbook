@@ -44,8 +44,6 @@ async function sync(session: Session, changes: unknown[] = [], cursor = 0): Prom
 const area = (name = 'Magic Wood') => ({
   name,
   description: '',
-  approach: '',
-  notes: '',
   rating: null,
   lat: 46.5,
   lng: 9.4,
@@ -240,6 +238,27 @@ describe('sync', () => {
     const result = await sync(joel, [change('climb', { ...climb, bolts: 9 })])
     expect(result.rejected).toEqual([])
     expect(result.entities[0]?.data).toEqual(climb)
+  })
+
+  it('puts the approach and notes of early versions into the description', async () => {
+    const joel = await register('joel')
+    const old = { ...area(), description: 'Granite', approach: ' Over the bridge\n', notes: 'Bring a brush' }
+    const merged = { ...area(), description: 'Granite\n\nOver the bridge\n\nBring a brush' }
+    // From an app that was not updated yet.
+    const created = change('area', old)
+    const { entities, cursor, rejected } = await sync(joel, [created])
+    expect([rejected, entities[0]?.data]).toEqual([[], merged])
+
+    // Already stored when the server is updated.
+    const log = change('log', { ...flash(), notes: 'Windy' })
+    await sync(joel, [log], cursor)
+    db.prepare('UPDATE entities SET data = ? WHERE id = ?').run(JSON.stringify(old), created.id)
+    db.exec('PRAGMA user_version = 2')
+    db.close()
+    db = openDb(dataDir)
+    app = createApp({ db, dataDir })
+    const after = await sync(joel)
+    expect(after.entities.map((entity) => entity.data)).toEqual([merged, log.data])
   })
 
   it('pages through large logbooks', async () => {

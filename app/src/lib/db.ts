@@ -1,4 +1,4 @@
-import type { Entity, EntityType, RejectReason, Session } from '@logbook/shared'
+import { oneDescription, type Entity, type EntityType, type RejectReason, type Session } from '@logbook/shared'
 import Dexie, { type Table } from 'dexie'
 
 export interface LocalEntity<T extends EntityType = EntityType> extends Entity<T> {
@@ -40,6 +40,15 @@ class LogbookDb extends Dexie {
           change.table('meta').delete('tracingSince'),
         ]),
       )
+    // Until version 3 an area or sector had separate texts for the approach and notes.
+    this.version(4).upgrade((change) =>
+      change
+        .table<LocalEntity>('entities')
+        .filter(({ type }) => type === 'area' || type === 'sector')
+        .modify((entity) => {
+          entity.data = oneDescription(entity.data)
+        }),
+    )
   }
 
   async getMeta<K extends keyof Meta>(key: K): Promise<Meta[K] | undefined> {

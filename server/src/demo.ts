@@ -45,10 +45,10 @@ async function add<T extends EntityType>(who: Session, type: T, data: DataByType
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 
-const area = (name: string, lat: number, lng: number, description: string, approach: string, rating: number) =>
-  add(demo, 'area', { name, lat, lng, description, approach, notes: '', rating })
+const area = (name: string, lat: number, lng: number, description: string, rating: number) =>
+  add(demo, 'area', { name, lat, lng, description, rating })
 const sector = (areaId: string, name: string, lat: number, lng: number) =>
-  add(demo, 'sector', { areaId, name, description: '', notes: '', rating: null, lat, lng })
+  add(demo, 'sector', { areaId, name, description: '', rating: null, lat, lng })
 const climb = (
   sectorId: string,
   kind: 'route' | 'boulder',
@@ -61,11 +61,11 @@ const climb = (
 const log = (who: Session, climbId: string, status: LogStatus, days: number, attempts: number | null = 1, notes = '', time?: string) =>
   add(who, 'log', { climbId, status, attempts, date: daysAgo(days), notes, time })
 
-const wood = await area('Magic Wood', 46.5272, 9.4418, 'Granitblöcke im Wald, auch im Sommer kühl.', 'Vom Parkplatz über die Brücke, dann 5 Minuten zu Fuss.', 5)
+const wood = await area('Magic Wood', 46.5272, 9.4418, 'Granitblöcke im Wald, auch im Sommer kühl. Vom Parkplatz über die Brücke, dann 5 Minuten zu Fuss.', 5)
 const bridge = await sector(wood, 'An der Brücke', 46.5281, 9.4409)
 const river = await sector(wood, 'Unten am Fluss', 46.5262, 9.4431)
-const ceuse = await area('Céüse', 44.5033, 5.9397, 'Langer Kalkriegel hoch über dem Tal.', 'Eine gute Stunde steil bergauf.', 5)
-const brolla = await area('Ponte Brolla', 46.1862, 8.7513, 'Gneisplatten über der Maggia.', 'Zehn Minuten vom Bahnhof.', 4)
+const ceuse = await area('Céüse', 44.5033, 5.9397, 'Langer Kalkriegel hoch über dem Tal. Eine gute Stunde steil bergauf.', 5)
+const brolla = await area('Ponte Brolla', 46.1862, 8.7513, 'Gneisplatten über der Maggia. Zehn Minuten vom Bahnhof.', 4)
 const slab = await sector(brolla, 'Settore Est', 46.1866, 8.7521)
 const berger = await sector(ceuse, 'Berger', 44.5049, 5.9372)
 const north = await sector(ceuse, 'Face Nord', 44.5071, 5.9425)
