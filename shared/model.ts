@@ -15,27 +15,39 @@ const day = z.iso.date()
 const bothOrNeither = (value: { lat: number | null; lng: number | null }) =>
   (value.lat === null) === (value.lng === null)
 
-export const areaSchema = z.strictObject({
-  name,
-  description: text,
-  approach: text,
-  notes: text,
-  rating,
-  lat: latitude,
-  lng: longitude,
-})
+/** Room for the three texts of early versions, which had 10,000 characters each. */
+export const DESCRIPTION_MAX = 31_000
+const description = z.string().max(DESCRIPTION_MAX)
 
-export const sectorSchema = z
-  .strictObject({
-    areaId: ref,
-    name,
-    description: text,
-    notes: text,
-    rating,
-    lat: latitude.nullable(),
-    lng: longitude.nullable(),
-  })
-  .refine(bothOrNeither, 'lat and lng belong together')
+/**
+ * Early versions had up to three texts for an area or sector: description, approach and notes.
+ * Puts them into the description. Data that is already in the new form comes back unchanged.
+ */
+export function oneDescription<T>(data: T): T {
+  if (typeof data !== 'object' || data === null || !('approach' in data || 'notes' in data)) return data
+  const { approach, notes, ...rest } = data as Record<string, unknown>
+  const texts = [rest.description, approach, notes].filter((value) => typeof value === 'string')
+  return { ...rest, description: texts.map((value) => value.trim()).filter(Boolean).join('\n\n') } as T
+}
+
+export const areaSchema = z.preprocess(
+  oneDescription,
+  z.strictObject({ name, description, rating, lat: latitude, lng: longitude }),
+)
+
+export const sectorSchema = z.preprocess(
+  oneDescription,
+  z
+    .strictObject({
+      areaId: ref,
+      name,
+      description,
+      rating,
+      lat: latitude.nullable(),
+      lng: longitude.nullable(),
+    })
+    .refine(bothOrNeither, 'lat and lng belong together'),
+)
 
 /** Not strict: climbs saved by early versions still carry a number of bolts, which is dropped here. */
 export const climbSchema = z

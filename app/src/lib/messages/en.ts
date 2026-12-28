@@ -75,7 +75,6 @@ export const en: Messages = {
   noClimbs: 'No routes or boulders yet.',
   name: 'Name',
   description: 'Description',
-  approach: 'How to get there',
   notes: 'Notes',
   rating: 'Rating',
   starsOf5: '{n} of 5 stars',

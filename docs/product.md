@@ -35,7 +35,8 @@ The same words are used in the app, the code and the docs.
 
 - **Areas, sectors, climbs.** Create, edit and delete them. An area gets its position from GPS, a tap on
   the map, a place search or typed coordinates. Sectors and climbs may have their own position and
-  otherwise appear at their parent's.
+  otherwise appear at their parent's. There is one text for everything worth knowing, the description: this is a
+  journal, not a guidebook.
 - **Logging.** Flash is one tap. Redpoint and attempts ask for the number of attempts. Every entry can be
   undone right away and edited later. Flash is only offered before the first attempt, and logging an
   attempt or ascent takes the climb off the todo list.

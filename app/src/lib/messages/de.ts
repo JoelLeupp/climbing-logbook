@@ -78,7 +78,6 @@ export const de = {
   noClimbs: 'Noch keine Routen oder Boulder.',
   name: 'Name',
   description: 'Beschreibung',
-  approach: 'Zustieg',
   notes: 'Notizen',
   rating: 'Bewertung',
   starsOf5: '{n} von 5 Sternen',

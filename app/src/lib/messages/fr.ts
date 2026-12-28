@@ -75,7 +75,6 @@ export const fr: Messages = {
   noClimbs: 'Pas encore de voie ni de bloc.',
   name: 'Nom',
   description: 'Description',
-  approach: 'Accès',
   notes: 'Notes',
   rating: 'Évaluation',
   starsOf5: '{n} étoiles sur 5',

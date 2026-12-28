@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Sector } from '@logbook/shared'
+  import { DESCRIPTION_MAX, type Sector } from '@logbook/shared'
   import { t } from '../lib/i18n.svelte.ts'
   import { go } from '../lib/router.svelte.ts'
   import { save } from '../lib/store.svelte.ts'
@@ -15,7 +15,6 @@
   let form = $state<Omit<Sector, 'areaId' | 'lat' | 'lng'>>({
     name: start?.name ?? '',
     description: start?.description ?? '',
-    notes: start?.notes ?? '',
     rating: start?.rating ?? null,
   })
   let position = $state<Place | null>(
@@ -39,11 +38,7 @@
     </label>
     <label class="field">
       <span>{t('description')}</span>
-      <textarea class="input" maxlength="10000" bind:value={form.description}></textarea>
-    </label>
-    <label class="field">
-      <span>{t('notes')}</span>
-      <textarea class="input" maxlength="10000" bind:value={form.notes}></textarea>
+      <textarea class="input" maxlength={DESCRIPTION_MAX} bind:value={form.description}></textarea>
     </label>
     <div class="field"><span class="label">{t('rating')}</span><Rating editable bind:value={form.rating} /></div>
     <OwnPlace bind:value={position} parent={area} />

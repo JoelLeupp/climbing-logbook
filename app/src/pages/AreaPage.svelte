@@ -71,10 +71,6 @@
       </div>
     </div>
     {#if item.description}<p class="prose">{item.description}</p>{/if}
-    {#if !sector && area.approach}
-      <div><h3>{t('approach')}</h3><p class="prose">{area.approach}</p></div>
-    {/if}
-    {#if item.notes}<div><h3>{t('notes')}</h3><p class="prose">{item.notes}</p></div>{/if}
     {#if !viewport.wide}
       <button type="button" class="button map-button" onclick={() => (phoneMap = !phoneMap)}>
         <MapIcon size={18} />{phoneMap ? t('hideMap') : t('showMap')}
