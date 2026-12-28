@@ -20,6 +20,20 @@ async function mockMaps(context: BrowserContext) {
       headers: { 'Access-Control-Allow-Origin': '*' },
     }),
   )
+  await context.route(/photon/, (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            geometry: { coordinates: [9.43, 46.55] },
+            properties: { name: 'Ausserferrera', state: 'Graubünden', country: 'Schweiz', extent: [9.4, 46.6, 9.5, 46.5] },
+          },
+          { geometry: { coordinates: [9.44, 46.52] }, properties: { name: 'Ausserferrera Talstation', country: 'Schweiz' } },
+        ],
+      },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }),
+  )
 }
 
 const test = base.extend<{ friend: Page }>({
@@ -62,8 +76,7 @@ async function addArea(page: Page, name: string) {
   await page.getByRole('button', { name: 'New area' }).click()
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Find a place').fill('Ausserferrera')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await page.getByRole('button', { name: 'Ausserferrera, Schweiz' }).click()
+  await page.getByRole('button', { name: 'Ausserferrera, Graubünden, Schweiz' }).click()
   await expect(page.getByLabel('Coordinates')).toHaveValue('46.55000, 9.43000')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
@@ -149,6 +162,36 @@ test('creates an area by tapping the map', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill('Tapped')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Tapped' })).toBeVisible()
+})
+
+test('suggests places while typing, and still searches when there are no suggestions', async ({ page, context }) => {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (/photon|nominatim/.test(url.host)) asked.push(`${url.host.split('.')[0]} ${url.searchParams.get('q')}`)
+  })
+  await startAlone(page)
+  await page.goto('/#/')
+  await showList(page)
+  await page.getByRole('button', { name: 'New area' }).click()
+  const field = page.getByLabel('Find a place')
+  await field.pressSequentially('Ausserferr', { delay: 30 })
+  await expect(page.getByRole('button', { name: /^Ausserferrera/ })).toHaveCount(2)
+  // One request for the whole word, not one for each letter.
+  expect(asked).toEqual(['photon Ausserferr'])
+
+  await field.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Coordinates')).toHaveValue('46.52000, 9.44000')
+  await expect(field).toHaveValue('Ausserferrera Talstation, Schweiz')
+  await expect(page.getByRole('button', { name: /^Ausserferrera/ })).toHaveCount(0)
+
+  await context.route(/photon/, (route) => route.abort())
+  await field.fill('Ferrera')
+  await field.press('Enter')
+  await page.getByRole('button', { name: 'Ausserferrera, Schweiz' }).click()
+  await expect(page.getByLabel('Coordinates')).toHaveValue('46.55000, 9.43000')
 })
 
 test('logs offline, then shares with a friend', async ({ page, friend, context }) => {

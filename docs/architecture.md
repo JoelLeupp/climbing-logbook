@@ -105,5 +105,7 @@ WebCodecs and [Mediabunny](https://mediabunny.dev). The server needs no ffmpeg, 
   [`platform.ts`](../app/src/lib/platform.ts) contains every difference. The scheme in
   `capacitor.config.ts` must not change, because the data on people's phones belongs to it.
 - **Leaflet** shows raster maps from OpenTopoMap (default, with hiking trails), swisstopo and
-  OpenStreetMap. [`tiles.ts`](../app/src/lib/tiles.ts) keeps tiles that were looked at. The place search
-  uses Nominatim and only runs on submit, as its rules require.
+  OpenStreetMap. [`tiles.ts`](../app/src/lib/tiles.ts) keeps tiles that were looked at.
+- **The place search** ([`places.ts`](../app/src/lib/places.ts)) uses two free services with OpenStreetMap data.
+  Suggestions while typing come from Photon, after three letters and a pause. The search button and Enter ask
+  Nominatim, whose rules forbid search while typing. So the search still works when Photon does not answer.
