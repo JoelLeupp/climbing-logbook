@@ -20,8 +20,6 @@
   import LogbookPage from './pages/LogbookPage.svelte'
   import ReplayPage from './pages/ReplayPage.svelte'
   import SettingsPage from './pages/SettingsPage.svelte'
-  import TracePage from './pages/TracePage.svelte'
-  import TracesPage from './pages/TracesPage.svelte'
   import YearPage from './pages/YearPage.svelte'
 
   const page = $derived(router.parts[0] ?? 'home')
@@ -29,7 +27,6 @@
   const area = $derived(store.view.area.get(id))
   const sector = $derived(store.view.sector.get(id))
   const climb = $derived(store.view.climb.get(id))
-  const trace = $derived(store.view.traces.find((candidate) => candidate.id === id))
 
   const tabs = $derived([
     { href: '#/', label: t('areas'), icon: Mountain, active: ['home', 'area', 'sector', 'climb'].includes(page) },
@@ -38,7 +35,7 @@
       href: '#/logbook',
       label: t('logbook'),
       icon: BookOpen,
-      active: ['logbook', 'achievements', 'year', 'replay', 'trace'].includes(page),
+      active: ['logbook', 'achievements', 'year', 'replay'].includes(page),
     },
     { href: '#/settings', label: t('settings'), icon: Settings, active: page === 'settings' },
   ])
@@ -79,10 +76,6 @@
           <YearPage year={id} />
         {:else if page === 'replay'}
           {#key id}<ReplayPage year={id} />{/key}
-        {:else if page === 'trace' && !id}
-          <TracesPage />
-        {:else if page === 'trace' && trace}
-          {#key id}<TracePage {trace} />{/key}
         {:else if page === 'settings'}
           <SettingsPage />
         {:else}

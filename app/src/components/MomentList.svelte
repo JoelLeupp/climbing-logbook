@@ -3,15 +3,13 @@
   import GradeBadge from './GradeBadge.svelte'
   import StatusIcon from './StatusIcon.svelte'
 
-  /** `numbered` shows the order of the day, with the same numbers as on the map. */
-  let { moments, numbered = false }: { moments: Moment[]; numbered?: boolean } = $props()
+  let { moments }: { moments: Moment[] } = $props()
 </script>
 
 <ul>
-  {#each moments as { climb, log }, index (log.id)}
+  {#each moments as { climb, log } (log.id)}
     <li>
       <a href="#/climb/{climb.id}">
-        {#if numbered}<span class="mono small soft number">{index + 1}</span>{/if}
         <GradeBadge grade={climb.grade} />
         <span class="name">{climb.name}</span>
         <StatusIcon status={log.status} />
@@ -30,9 +28,6 @@
     gap: 10px;
     min-height: 44px;
     text-decoration: none;
-  }
-  .number {
-    min-width: 2ch;
   }
   .name {
     flex: 1;

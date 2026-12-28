@@ -4,7 +4,7 @@
   import Images from '@lucide/svelte/icons/images'
   import { untrack } from 'svelte'
   import Film from '../components/Film.svelte'
-  import MapView, { type Line } from '../components/MapView.svelte'
+  import MapView from '../components/MapView.svelte'
   import MediaFile from '../components/MediaFile.svelte'
   import MomentList from '../components/MomentList.svelte'
   import Player from '../components/Player.svelte'
@@ -23,7 +23,6 @@
   } from '../lib/journey.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
-  import { pathUntil } from '../lib/trace.ts'
   import type { Place } from '../lib/view.ts'
   import { videoFormat } from '../lib/yearVideo.ts'
 
@@ -68,19 +67,8 @@
     })),
   )
   const hops = $derived(hopsOf(reached))
-  const head = $derived.by((): Place | null => {
-    if (frame?.kind === 'travel') return travellerAt(stops, frame)
-    return path.at(-1) ?? null
-  })
-  const path = $derived.by((): Place[] => {
-    if (!stop?.trace || !frame || frame.kind !== 'stay') return []
-    const { startedAt, points } = stop.trace
-    return pathUntil(stop.trace, startedAt + points.at(-1)![2] * 1000 * Math.min(1, frame.part / 0.9))
-  })
-  const lines = $derived<Line[]>([
-    { kind: 'hop', points: kind === 'travel' && head ? [...hops, head] : hops },
-    { kind: 'trace', points: path },
-  ])
+  const head = $derived(frame?.kind === 'travel' ? travellerAt(stops, frame) : null)
+  const lines = $derived([{ points: head ? [...hops, head] : hops }])
 
   function around(places: Place[]): [[number, number], [number, number]] {
     const lats = places.map(({ lat }) => lat)
@@ -90,18 +78,13 @@
       [Math.max(...lats), Math.max(...lngs)],
     ]
   }
-  /** One move of the map for each way, each trace and the end. */
-  const scene = $derived(`${kind === 'stay' && !stop?.trace ? 'travel' : kind} ${index}`)
+  /** One move of the map for each way and the end. */
+  const scene = $derived(`${kind === 'stay' ? 'travel' : kind} ${index}`)
   const focus = $derived.by(() => {
     void scene
     return untrack(() => {
       if (!stop) return null
-      const places =
-        kind === 'stay' && stop.trace
-          ? stop.trace.points.map(([lat, lng]) => ({ lat, lng }))
-          : placesIn(stops, index, kind)
-      const traced = kind === 'stay' && !!stop.trace
-      return { place: stop.area, bounds: around(places), maxZoom: traced ? 16 : AREA_ZOOM }
+      return { place: stop.area, bounds: around(placesIn(stops, index, kind)), maxZoom: AREA_ZOOM }
     })
   })
 </script>
@@ -114,34 +97,34 @@
   </div>
 {:else}
   <Film>
-    {#snippet map()}<MapView replay {markers} {lines} {head} {focus} />{/snippet}
-    <div class="row spread wrap top">
-      <a class="soft small back" href="#/year/{year}"><ChevronLeft size={18} />{t('yearInReview', { year })}</a>
-      {#if filming}
-        <button type="button" class="button quiet icon film" aria-label={t('makeVideo')} title={t('makeVideo')} onclick={share}>
-          <Clapperboard size={20} />
-        </button>
-      {/if}
-      <p class="numbers small">
-        <span><strong class="mono">{totals.days}</strong> {t('yearDays')}</span>
-        <span><strong class="mono">{totals.climbs}</strong> {t('yearClimbs')}</span>
-        <span><strong class="mono">{totals.areas}</strong> {t('yearAreas')}</span>
-      </p>
-    </div>
-    <Player bind:time bind:playing {duration} label="{formatDay(stop.date)}, {stop.area.name}" />
-    <div class="row head">
-      <div class="grow">
-        {#if kind === 'end'}
-          <h1>{t('yearInReview', { year })}</h1>
-        {:else}
-          <h1>{stop.area.name}</h1>
-          <p class="mono small soft">{formatDay(stop.date)}</p>
+    {#snippet map()}
+      <MapView replay {markers} {lines} {head} {focus} />
+      <div class="over">
+        <a class="button" href="#/year/{year}"><ChevronLeft size={18} />{t('yearInReview', { year })}</a>
+        {#if filming}
+          <button type="button" class="button icon" aria-label={t('makeVideo')} title={t('makeVideo')} onclick={share}>
+            <Clapperboard size={20} />
+          </button>
         {/if}
       </div>
       {#if stop.photo && kind === 'stay'}
         <div class="photo">{#key stop.photo.id}<MediaFile photo={stop.photo} />{/key}</div>
       {/if}
+    {/snippet}
+    <Player bind:time bind:playing {duration} label="{formatDay(stop.date)}, {stop.area.name}" />
+    <div class="head">
+      {#if kind === 'end'}
+        <h1>{t('yearInReview', { year })}</h1>
+      {:else}
+        <h1>{stop.area.name}</h1>
+        <p class="mono small soft">{formatDay(stop.date)}</p>
+      {/if}
     </div>
+    <p class="numbers small">
+      <span><strong class="mono">{totals.days}</strong> {t('yearDays')}</span>
+      <span><strong class="mono">{totals.climbs}</strong> {t('yearClimbs')}</span>
+      <span><strong class="mono">{totals.areas}</strong> {t('yearAreas')}</span>
+    </p>
     <div class="moments">
       {#if kind === 'end'}
         <div class="row wrap">
@@ -166,45 +149,53 @@
     margin-left: -5px;
     text-decoration: none;
   }
-  .top {
-    gap: 0 12px;
+  .over {
+    position: absolute;
+    z-index: 1000;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .photo {
+    position: absolute;
+    z-index: 1000;
+    left: 12px;
+    bottom: 28px;
+    width: 128px;
+    height: 128px;
+    border: 4px solid #fff;
+    border-radius: var(--radius-l);
+    background: var(--panel);
+    box-shadow: 0 2px 8px rgb(28 27 25 / 0.35);
+    overflow: hidden;
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .head h1 {
+    min-width: 0;
+    font-size: 1.35rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .head p {
+    flex: none;
   }
   .numbers {
-    order: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;
   }
-  .head {
-    height: 72px;
-  }
-  .head h1 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 1.35rem;
-  }
-  .photo {
-    position: relative;
-    flex: none;
-    width: 96px;
-    height: 72px;
-    border-radius: var(--radius);
-    background: var(--panel);
-    overflow: hidden;
-  }
-  /* Always the same height, so that the map above does not jump. */
+  /* Always the same height, so that the map above does not jump. It is the main thing, so this stays low. */
   .moments {
-    height: 134px;
+    height: 100px;
     overflow-y: auto;
     scrollbar-width: thin;
-  }
-  @media (max-height: 560px) {
-    .moments {
-      height: 90px;
-    }
   }
   @media (min-width: 860px) {
     .moments {
@@ -212,7 +203,8 @@
       overflow: visible;
     }
     .photo {
-      width: 128px;
+      width: 200px;
+      height: 200px;
     }
   }
 </style>

@@ -14,6 +14,7 @@
   import { countClimbs, t, tn } from '../lib/i18n.svelte.ts'
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
+  import { Trace } from '../lib/trace.svelte.ts'
   import { remembered, viewport } from '../lib/ui.svelte.ts'
   import { byHardest, placeOf, type AreaItem, type ClimbItem, type SectorItem } from '../lib/view.ts'
 
@@ -50,6 +51,7 @@
       .map((s) => ({ ...placeOf(s), id: s.id, label: s.name, count: s.climbs.length, href: `/sector/${s.id}` }))
     return [{ ...placeOf(area), id: area.id, label: area.name, dim: sectors.length > 0 }, ...sectors, ...climbs]
   })
+  const trace = new Trace(() => item.climbs, 'spot', () => markers)
   const editor = $derived(session.nameOf(item.updatedBy))
 </script>
 
@@ -77,7 +79,7 @@
       <button type="button" class="button map-button" onclick={() => (phoneMap = !phoneMap)}>
         <MapIcon size={18} />{phoneMap ? t('hideMap') : t('showMap')}
       </button>
-      {#if phoneMap}<div class="map phone"><MapView {markers} /></div>{/if}
+      {#if phoneMap}<div class="map phone"><MapView markers={trace.markers} lines={trace.lines} bind:trace={trace.shown} /></div>{/if}
     {/if}
     <Gallery parentType={sector ? 'sector' : 'area'} parentId={item.id} photos={store.view.photos.get(item.id) ?? []} />
 
@@ -147,7 +149,7 @@
   <div class={['split', { closed: mapOpen.value === 'closed' }]}>
     <div class="side"><div class="inner">{@render details()}</div></div>
     {#if mapOpen.value === 'open'}
-      <div class="map"><MapView {markers} /></div>
+      <div class="map"><MapView markers={trace.markers} lines={trace.lines} bind:trace={trace.shown} /></div>
     {/if}
     <button
       type="button"

@@ -27,7 +27,7 @@ The same words are used in the app, the code and the docs.
 | Achievement | Something a person has reached, such as a first 7a. Worked out from their log.    |
 | Outing      | What one person did in one area on one day. One card in the feed.                |
 | Fist bump   | Applause for somebody else's log entry. `cheer` in the code.                     |
-| Trace       | Where one person was during a day, recorded with GPS. Only they see it.          |
+| Trace       | Lines on the map between the places somebody climbed at, in that order.            |
 | Group       | The people who share a logbook. Everyone belongs to exactly one.                 |
 | Invite code | Lets a new person join a group. Any member can renew it, which ends the old one. |
 
@@ -51,11 +51,11 @@ The same words are used in the app, the code and the docs.
 - **Feed.** What everyone in the group climbed, by day and area, with photos, achievements and fist bumps.
   Only shown with an account.
 - **Year in review.** Numbers, hardest sends, favourite area and up to three photos as a picture to share.
-- **Trace.** Switched on and off by hand. Shows the way of the day on the map, with each climb where it
-  was logged, numbered in the order of the day, and plays it back. No distances, durations or times of day: it
-  is about the climbs, not a hike. On Android it goes on with the screen off.
-- **Animated year.** Plays the year on the map in order: where, when, what was climbed, photos and traces.
-  It can be shared as a video of less than a minute, without the traces.
+- **Trace.** A button on the map connects the places you climbed at in the order you did, like a web. Each shows
+  the number of your ascents and the last day. No GPS recording: the app is about climbs, not hikes. The live
+  position is only there to find yourself on the map and to enter a new area or climb.
+- **Animated year.** Plays the year on the map in order: where, when, what was climbed, and photos. It can be
+  shared as a video of less than a minute.
 - **Nearby area.** If GPS was allowed before, the start page points to an area within 2 km.
 - **Groups** with invite codes. Several groups can share a server without seeing each other.
 - **Backup** to a zip file with all entries, photos and videos, and back.
@@ -64,8 +64,7 @@ The same words are used in the app, the code and the docs.
 
 Areas, sectors, climbs and their photos belong to the group: every member may edit and delete them. Log
 entries, their photos, comments and fist bumps belong to the person who wrote them. The server keeps every version of
-these records, so an unwanted change can be traced. Traces are different: only their owner sees them, and
-deleting one removes its positions everywhere.
+these records, so an unwanted change can be traced.
 
 ## What it does not do
 

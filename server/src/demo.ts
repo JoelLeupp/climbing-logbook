@@ -99,28 +99,6 @@ await log(demo, ligne, 'todo', 38, null)
 await log(marie, fissure, 'redpoint', 40, 3)
 await log(marie, toit, 'redpoint', 38, 5)
 await log(marie, moss, 'flash', 92)
-// From the car park over the bridge to both sectors and back, on the day of the send.
-const start = new Date(`${daysAgo(92)}T09:50`).getTime()
-await add(demo, 'trace', {
-  startedAt: start,
-  endedAt: start + 6 * 3_600_000,
-  points: [
-    [46.5302, 9.4372, 0],
-    [46.5297, 9.4385, 180],
-    [46.5291, 9.4392, 330],
-    [46.5286, 9.4401, 520],
-    [46.5281, 9.4409, 700],
-    [46.5281, 9.4411, 9000],
-    [46.5277, 9.4419, 9200],
-    [46.527, 9.4423, 9420],
-    [46.5262, 9.4431, 9700],
-    [46.5262, 9.4433, 19_800],
-    [46.5271, 9.4421, 20_200],
-    [46.5281, 9.4408, 20_700],
-    [46.5292, 9.4391, 21_200],
-    [46.5302, 9.4372, 21_600],
-  ],
-})
 await add(marie, 'cheer', { logId: mossSend })
 await add(marie, 'cheer', { logId: fissureFlash })
 await add(marie, 'comment', { climbId: moss, text: 'Linke Ferse früh setzen, dann geht der weite Zug fast von allein.' })

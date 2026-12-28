@@ -12,7 +12,6 @@
   import { session } from '../lib/session.svelte.ts'
   import { store } from '../lib/store.svelte.ts'
   import { byNewest, statsOf, type ClimbItem, type LogItem } from '../lib/view.ts'
-  import { isOn } from '../lib/journey.ts'
   import { yearsOf } from '../lib/year.ts'
 
   const PAGE = 30
@@ -145,7 +144,6 @@
           {@render link(`#/year/${year}`, t('yearInReview', { year }), t('yearText'))}
           {@render link(`#/replay/${year}`, t('replayYear'), t('replayText'))}
         {/if}
-        {@render link('#/trace', t('traces'), t('traceText'))}
       </div>
       <div class="stack">
         {#if stats.hardestFlash || stats.hardestRedpoint}
@@ -200,9 +198,6 @@
         <div class="day">
           <h3 class="mono small">
             {formatDay(day.date)}
-            {#each store.view.traces.filter((trace) => isOn(trace, day.date)) as trace (trace.id)}
-              <a class="link trace" href="#/trace/{trace.id}">{t('trace')}</a>
-            {/each}
           </h3>
           <ul>
             {#each day.entries as { climb, log } (log.id)}
@@ -342,11 +337,6 @@
   }
   .grow > .text {
     white-space: normal;
-  }
-  .trace {
-    display: inline-block;
-    padding: 10px 8px;
-    margin: -10px 0;
   }
   .name {
     font-weight: 550;
