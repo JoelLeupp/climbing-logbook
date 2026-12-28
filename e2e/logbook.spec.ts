@@ -394,6 +394,9 @@ test('a phone offers its camera, a computer does not', async ({ page, isMobile }
   expect([await videoCamera.getAttribute('accept'), await videoCamera.getAttribute('capture')]).toEqual(['video/*', 'environment'])
   await (await record).setFiles(film)
   await expect(page.getByRole('button', { name: 'Open video' })).toBeVisible({ timeout: 30_000 })
+  // With photos there, nobody should have to scroll sideways to find the buttons.
+  for (const name of ['Take photo', 'Record video', 'Add photos or videos'])
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
 })
 
 test('photos reach the friend', async ({ page, friend }) => {

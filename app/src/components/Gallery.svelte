@@ -89,29 +89,33 @@
     if (event.dataTransfer) void add(event.dataTransfer.files)
   }}
 >
-  {#each shrinking as job (job.id)}
-    <div class="job">
-      <strong>{t('shrinkingVideo')}</strong>
-      <progress aria-label={t('shrinkingVideo')} value={job.progress}></progress>
-      <span class="small">{t('shrinkingVideoHint')}</span>
-      <button type="button" class="button" onclick={job.cancel}>{t('cancel')}</button>
+  {#if photos.length + shrinking.length}
+    <div class="strip">
+      {#each shrinking as job (job.id)}
+        <div class="job">
+          <strong>{t('shrinkingVideo')}</strong>
+          <progress aria-label={t('shrinkingVideo')} value={job.progress}></progress>
+          <span class="small">{t('shrinkingVideoHint')}</span>
+          <button type="button" class="button" onclick={job.cancel}>{t('cancel')}</button>
+        </div>
+      {/each}
+      {#each photos as photo (photo.id)}
+        <button
+          type="button"
+          class="item"
+          aria-label={photo.caption || t(isVideo(photo.mime) ? 'openVideo' : 'openPhoto')}
+          onclick={() => {
+            openId = photo.id
+            caption = photo.caption
+          }}
+        >
+          <MediaFile {photo} />
+          {#if photo.caption}<span class="caption">{photo.caption}</span>{/if}
+        </button>
+      {/each}
     </div>
-  {/each}
-  {#each photos as photo (photo.id)}
-    <button
-      type="button"
-      class="item"
-      aria-label={photo.caption || t(isVideo(photo.mime) ? 'openVideo' : 'openPhoto')}
-      onclick={() => {
-        openId = photo.id
-        caption = photo.caption
-      }}
-    >
-      <MediaFile {photo} />
-      {#if photo.caption}<span class="caption">{photo.caption}</span>{/if}
-    </button>
-  {/each}
-  <div class={['adds', { wide: photos.length + shrinking.length === 0 }]}>
+  {/if}
+  <div class="adds">
     <button type="button" class="add camera" disabled={busy > 0} onclick={() => camera.click()}>
       <Camera />
       <span>{t('takePhoto')}</span>
@@ -172,6 +176,11 @@
 
 <style>
   .gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .strip {
     display: flex;
     gap: 10px;
     margin: 0 calc(-1 * var(--gutter));
@@ -179,7 +188,7 @@
     overflow-x: auto;
     scrollbar-width: thin;
   }
-  .gallery > * {
+  .strip > * {
     flex: none;
     height: 190px;
     border-radius: var(--radius-l);
@@ -218,52 +227,42 @@
     width: 100%;
     accent-color: var(--moss);
   }
+  /* Below the photos and not behind them, so nobody has to scroll to find out that there are videos. */
   .adds {
     display: flex;
-    flex-direction: column;
     gap: 8px;
-    width: 180px;
-    border-radius: 0;
-    overflow: visible;
-  }
-  .adds.wide {
-    flex-direction: row;
-    width: 100%;
-    height: auto;
-    min-height: 84px;
   }
   .add {
     flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
+    gap: 6px;
     min-width: 0;
-    padding: 6px 12px;
+    min-height: 84px;
+    padding: 10px 4px;
     border: 1.5px dashed var(--line);
-    border-radius: var(--radius-l);
+    border-radius: var(--radius);
     background: none;
     color: var(--ink-soft);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     line-height: 1.25;
-    text-align: left;
+    overflow-wrap: anywhere;
   }
   .add :global(svg) {
     flex: none;
-  }
-  .wide .add {
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 4px;
-    border-radius: var(--radius);
-    font-size: 0.8125rem;
-    text-align: center;
-    overflow-wrap: anywhere;
   }
   /* Computers have no camera to take along: there the button would only open the file picker again. */
   @media not (pointer: coarse) {
     .camera {
       display: none;
+    }
+    .add {
+      flex-direction: row;
+      gap: 10px;
+      min-height: 52px;
+      font-size: 0.9375rem;
     }
   }
   .add:hover,

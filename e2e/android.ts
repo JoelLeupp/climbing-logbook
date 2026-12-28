@@ -86,6 +86,8 @@ try {
   await page.getByLabel('Name', { exact: true }).fill('Moss Roof')
   await page.getByLabel('Grade').selectOption('7a')
   await page.getByRole('button', { name: 'Save' }).click()
+  // The address changes only once the climb is stored.
+  await expect(page.getByRole('heading', { name: 'Moss Roof' })).toBeVisible()
 
   // German has the longest labels. The dialog still has to end above the buttons of the phone.
   const climb = page.url()
