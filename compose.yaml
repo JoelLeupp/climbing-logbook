@@ -3,7 +3,8 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - '8787:8787'
+      # Docker goes around the firewall. Behind a reverse proxy, set BIND=127.0.0.1.
+      - '${BIND:-0.0.0.0}:8787:8787'
     volumes:
       - logbook:/data
     environment:

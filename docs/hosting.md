@@ -7,6 +7,8 @@ docker compose up -d --build
 The server listens on port 8787 and stores everything in the volume `logbook`. To update, pull the new
 version and run the same command again. The database updates itself.
 
+To start with an empty rented server, follow [server.md](server.md).
+
 ## Settings
 
 | Variable       | Default                           | Meaning                                                      |
@@ -15,6 +17,9 @@ version and run the same command again. The database updates itself.
 | `PORT`         | `8787`                            |                                                              |
 | `HOST`         | `127.0.0.1`, in Docker `0.0.0.0`  | `0.0.0.0` lets other devices connect                         |
 | `DATA_DIR`     | `data`, in Docker `/data`         | Database, photos, videos                                     |
+| `BIND`         | `0.0.0.0`                         | Only for Docker: `127.0.0.1` lets only this computer connect, for use behind a reverse proxy |
+
+With Docker, put `REGISTRATION` and `BIND` in a file named `.env` next to `compose.yaml`.
 
 If the server is reachable from the internet, create your account first and then set
 `REGISTRATION=invite`.
