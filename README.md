@@ -68,7 +68,8 @@ npm run build && npm run e2e   # the real app in a browser, desktop and phone si
 | `server` | Accounts, sync and media storage: Hono and SQLite          |
 | `shared` | Data model, grades and sync protocol, used by both         |
 | `e2e`    | Browser and Android tests                                  |
-| `docs`   | [Product](docs/product.md), [design](docs/design.md), [architecture](docs/architecture.md), [hosting](docs/hosting.md), [Android](docs/android.md) |
+| `deploy` | Setup script for a rented server                           |
+| `docs`   | [Product](docs/product.md), [design](docs/design.md), [architecture](docs/architecture.md), [hosting](docs/hosting.md), [server](docs/server.md), [Android](docs/android.md) |
 
 ## License
 
